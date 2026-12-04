@@ -80,6 +80,7 @@
   spare("506", "SPARE-SSD-02", MODEL.ssd);
   spare("511", "SPARE-MIC-01", MODEL.mic);
   spare("512", "SPARE-MIC-02", MODEL.mic);
+  spare("507", "", MODEL.mic, { serial: "FAKE-SN-NOTAG-507" });                  // no asset tag recorded: card shows the serial only
   spare("521", "SPARE-CAM-01", MODEL.cam);
   spare("522", "SPARE-CAM-02", MODEL.cam);
   spare("531", "SPARE-RW-01", MODEL.rw);
