@@ -14,11 +14,12 @@
 //                ?hwupdate=504 | 500 | 409        make the tracker KitUpdate call fail
 //                ?issuelog=500                    make the Device Issue call fail
 //                ?prereconcile=1                  tracker as it is BEFORE the go-live reconciliation
+//                ?kitload=500                     make the roster load fail (Check Out hint must vanish silently)
 //                ?nomacout=1                      empty checkout log (so Check Out still wants a MacBook)
 (function(){
   const params = new URLSearchParams(location.search);
   const who = params.get("user") === "mod" ? "mod" : "admin";
-  const failMode = { kitlog: params.get("kitlog") || "", hwupdate: params.get("hwupdate") || "", issuelog: params.get("issuelog") || "" };
+  const failMode = { kitlog: params.get("kitlog") || "", hwupdate: params.get("hwupdate") || "", issuelog: params.get("issuelog") || "", kitload: params.get("kitload") || "" };
 
   const CREDENTIALS = [
     { name: "Demo Admin", login: "demo-admin", role: "Admin " },   // trailing space on purpose
@@ -191,7 +192,7 @@
           "Device Ref": body.deviceRef, "Partner": body.partner });
         return new Response("", { status: 200 });
       }
-      case "KIT_LOAD_URL": return json({ roster: rosterRows, log: logRows });
+      case "KIT_LOAD_URL": if (failMode.kitload) return new Response("", { status: Number(failMode.kitload) }); window.__kitLoads = (window.__kitLoads || 0) + 1; return json({ roster: rosterRows, log: logRows });
       case "HW_KIT_UPDATE_URL": {
         window.__hwPosts.push(body);
         if (failMode.hwupdate) return new Response("", { status: Number(failMode.hwupdate) });
