@@ -2187,18 +2187,51 @@ function coDeviceRowHtml(entry){
 // Session checklist. Returns the rows it drew so the mobile bar can reuse them
 // rather than recomputing.
 // A hint, never a rule: when something from a kit is in the basket and no
-// MacBook is yet, say which MacBooks that kit is usually paired with. It reads
-// the Kits roster, which only an Admin's browser loads, so for everyone else
-// it simply isn't there. Nothing here changes what Check Out requires.
+// MacBook is yet, say which MacBooks that kit is usually paired with. Nothing
+// here changes what Check Out requires.
+//
+// Everyone sees it, Mods included, so the pairing comes from a small read-only
+// load of the roster (the same KIT_LOAD_URL the Kits tab uses). It is fetched
+// at most once per page session, in the background, only once Check Out has
+// requirements to show, and the page keeps just kit -> paired MacBook tags,
+// not the roster or the log. If the load fails, or the URL isn't set, there is
+// simply no hint and no error. An admin's Kits tab keeps it fresh after a load.
+const pairHints = { map: null, tried: false, loading: false };
+
+function pairHintsFromKits(kits){
+  const map = {};
+  (kits || []).forEach(k => {
+    map[k.name] = k.slots.filter(s => s.paired && s.item).map(s => s.item.tag || s.item.serial).filter(Boolean);
+  });
+  pairHints.map = map; pairHints.tried = true;
+}
+
+async function ensurePairHints(){
+  if (pairHints.tried || pairHints.loading) return;
+  if (kitUrlMissing(KIT_LOAD_URL)){ pairHints.tried = true; return; }
+  pairHints.loading = true;
+  try {
+    const res = await fetch(KIT_LOAD_URL, { method: "POST" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    pairHintsFromKits(ktBuildKits(data.roster));
+    renderDeviceList();
+  } catch (err){
+    pairHints.tried = true;
+    console.warn("Pairing hint unavailable:", err && err.message ? err.message : err);
+  } finally {
+    pairHints.loading = false;
+  }
+}
+
 function pairedMacHint(rows){
   try {
     const mac = rows.find(r => r.label === "MacBook");
-    if (!mac || mac.met || !ktKits.length) return "";
+    if (!mac || mac.met || !pairHints.map) return "";
     const kitNames = new Set([...coSelectedDevices.values()].map(r => String(r.device.kit || "").trim())
       .filter(k => k.indexOf(KIT_TRACKER_PREFIX) === 0).map(k => k.slice(KIT_TRACKER_PREFIX.length)));
     const lines = [...kitNames].map(name => {
-      const kit = ktKits.find(k => k.name === name);
-      const tags = kit ? kit.slots.filter(s => s.paired && s.item).map(s => s.item.tag || s.item.serial).filter(Boolean) : [];
+      const tags = pairHints.map[name] || [];
       return tags.length ? `${name} is usually paired with ${tags.join(" and ")}.` : "";
     }).filter(Boolean);
     return lines.length ? `<div class="req-hint">MacBook: ${escapeHtml(lines.join(" "))}</div>` : "";
@@ -2209,6 +2242,7 @@ function renderRequirements(project, location){
   const wrap = document.getElementById("co-req-wrap");
   const rows = requirementRows(project, location);
   if (rows.length === 0){ wrap.innerHTML = ""; return rows; }
+  ensurePairHints();
   const done = rows.filter(r => r.met).length;
   const pct = Math.round((done / rows.length) * 100);
   wrap.innerHTML = `
@@ -4330,6 +4364,7 @@ async function loadKits(){
     ktLog = (data.log || []).map(r => ktMapRow(r, KIT_LOG_FIELDS))
       .filter(r => r.id && !seen.has(r.id) && (seen.add(r.id), true));
     ktKits = ktBuildKits(data.roster);
+    pairHintsFromKits(ktKits);
     ktLoadError = "";
     ktEverLoaded = true;
     // Whatever was half-staged was based on the old picture.
@@ -4674,6 +4709,7 @@ async function ktConfirm(){
     return;
   }
   ktApplyPlan(plan);
+  pairHintsFromKits(ktKits);
   ktLog.push({ ...payload });
   ktPending = null; ktSelected = null;
   ktFlash = { kind: "ok", text: ktActionTitle(plan) + " saved: " + (changes.length
