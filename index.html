@@ -407,6 +407,125 @@
   button.overdue-later:hover{color:var(--ink);filter:none;}
   .pill.overdue{background:var(--cond-damaged-bg);color:var(--cond-damaged);margin-left:6px;font-size:10px;letter-spacing:.02em;vertical-align:1px;}
   .open-item.overdue-focus{box-shadow:0 0 0 2px rgba(220,38,38,.45);}
+
+  /* --- Kits (admin only) -------------------------------------------------- */
+  /* Three columns, like a builder: palette of spares on the left, the five kits
+     in the middle, properties/confirm panel on the right. Violet stays the
+     app's accent; green is used only for "you may drop here" so a valid target
+     reads at a glance. */
+  [hidden]{display:none !important;}
+  main.wide{max-width:1320px;}
+  .kt-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+  .kt-head h2{margin:0;font-size:17px;font-weight:600;}
+  .kt-head-actions{display:flex;align-items:center;gap:10px;}
+  .kt-layout{display:grid;grid-template-columns:250px minmax(0,1fr) 310px;gap:16px;align-items:start;}
+  @media (max-width:1100px){
+    .kt-layout{grid-template-columns:230px minmax(0,1fr);}
+    .kt-side{grid-column:1 / -1;}
+  }
+  @media (max-width:760px){ .kt-layout{grid-template-columns:minmax(0,1fr);} }
+  .kt-pane{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px;}
+  .kt-pane-title{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);
+    display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .kt-palette{max-height:calc(100vh - 150px);overflow-y:auto;position:sticky;top:96px;}
+  @media (max-width:1100px){ .kt-palette{position:static;max-height:420px;} }
+  .kt-side{position:sticky;top:96px;}
+  @media (max-width:1100px){ .kt-side{position:static;} }
+  .kt-group{margin-top:12px;}
+  .kt-group-head{font-size:12px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;margin-bottom:6px;}
+  .kt-group-head span{color:var(--sub);font-weight:600;}
+  .kt-none{font-size:12px;color:var(--sub);padding:6px 2px;}
+
+  .kt-card{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:10px;background:var(--panel);
+    padding:8px 10px;margin-bottom:6px;cursor:grab;user-select:none;-webkit-user-select:none;
+    transition:box-shadow .12s ease,border-color .12s ease,opacity .12s ease;}
+  .kt-card:hover{border-color:var(--c-violet);box-shadow:0 3px 10px rgba(109,40,217,.12);}
+  .kt-card:focus-visible{outline:2px solid var(--c-violet);outline-offset:1px;}
+  .kt-card.selected{border-color:var(--c-violet);background:var(--c-violet-soft);box-shadow:0 0 0 2px var(--c-violet);}
+  .kt-card.dragging{opacity:.4;}
+  .kt-grip{color:var(--footer-muted);font-size:14px;line-height:1;flex-shrink:0;}
+  .kt-card-main{min-width:0;flex:1;}
+  .kt-card-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .kt-card-meta{font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .kt-badge{flex-shrink:0;font-size:10px;font-weight:700;letter-spacing:.02em;padding:2px 6px;border-radius:999px;}
+  .kt-badge.out{background:var(--cond-fair-bg);color:var(--cond-fair);}
+  .kt-badge.issue{background:var(--cond-damaged-bg);color:var(--cond-damaged);}
+  body.kt-dragging, body.kt-dragging *{cursor:move !important;}
+
+  .kt-repair{border:2px dashed #e6b3b3;border-radius:14px;background:#fffafa;padding:12px 14px;margin-bottom:14px;
+    position:relative;transition:background .12s ease,border-color .12s ease;}
+  .kt-repair-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+  .kt-repair-title{font-size:13.5px;font-weight:700;color:var(--cond-damaged);}
+  .kt-repair-sub{font-size:12px;color:var(--sub);}
+  .kt-repair-items{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .kt-repair-item{display:flex;align-items:center;gap:8px;border:1px solid #f0c9c9;background:var(--panel);border-radius:10px;padding:6px 8px 6px 10px;font-size:12.5px;}
+  .kt-repair-item b{font-weight:600;}
+  .kt-repair-item span{color:var(--sub);font-size:11.5px;}
+  .kt-repair-item button{padding:3px 8px;font-size:11.5px;}
+  .kt-repair.valid{border-color:var(--cond-damaged);background:var(--cond-damaged-bg);}
+  .kt-repair.hover{background:#fbd5d5;}
+
+  .kt-kits{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:14px;}
+  .kt-kit{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(28,27,41,.04);}
+  .kt-kit-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .kt-kit-name{font-size:14px;font-weight:700;}
+  .kt-kit-count{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--cond-good-bg);color:var(--cond-good);}
+  .kt-kit-count.gap{background:var(--cond-fair-bg);color:var(--cond-fair);}
+  .kt-slot{position:relative;display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:6px;
+    border:2px solid transparent;border-radius:12px;padding:4px 6px;margin-bottom:3px;transition:background .12s ease,border-color .12s ease,opacity .12s ease;}
+  .kt-slot-label{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sub);line-height:1.25;}
+  .kt-slot .kt-card{margin-bottom:0;}
+  .kt-empty{border:1.5px dashed var(--border);border-radius:10px;padding:9px 8px;font-size:12px;color:var(--sub);text-align:center;background:var(--hover-bg);}
+  .kt-slot.valid{border:2px dashed var(--cond-good);background:var(--cond-good-bg);}
+  .kt-slot.valid.hover{background:#cdeeda;}
+  .kt-slot.valid.hover::after, .kt-slot.invalid.hover::after{content:attr(data-hint);position:absolute;right:8px;top:-8px;
+    font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;pointer-events:none;z-index:2;}
+  .kt-slot.valid.hover::after{background:var(--cond-good);color:#fff;}
+  .kt-slot.invalid{opacity:.45;}
+  .kt-slot.invalid.hover, .kt-slot.invalid.flash{opacity:1;border:2px dashed var(--cond-damaged);background:var(--cond-damaged-bg);}
+  .kt-slot.invalid.hover::after, .kt-slot.invalid.flash::after{content:attr(data-hint);background:var(--cond-damaged);color:#fff;}
+  .kt-slot.invalid.flash::after{position:absolute;right:8px;top:-8px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;pointer-events:none;z-index:2;}
+  .kt-slot.valid{cursor:copy;}
+  body.kt-selecting .kt-slot.valid, body.kt-selecting .kt-repair.valid{cursor:pointer;}
+
+  .kt-banner{border:1px solid var(--cond-fair);background:var(--cond-fair-bg);color:#7a4a05;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:12px;line-height:1.45;}
+  .kt-banner.err{border-color:var(--cond-damaged);background:var(--cond-damaged-bg);color:#8c1d1d;}
+
+  .kt-side h4{margin:0 0 2px;font-size:15px;font-weight:700;}
+  .kt-side .kt-sub{font-size:12px;color:var(--sub);margin-bottom:10px;line-height:1.45;}
+  .kt-change{border:1px solid var(--border);border-radius:12px;padding:8px;margin-bottom:8px;background:var(--hover-bg);}
+  .kt-change-where{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin-bottom:6px;}
+  .kt-ovn{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);align-items:stretch;gap:4px;}
+  .kt-ovn-arrow{align-self:center;text-align:center;color:var(--sub);font-weight:700;}
+  .kt-ovn-box{border-radius:9px;padding:7px 8px;font-size:12px;min-width:0;}
+  .kt-ovn-box .lbl{font-size:9.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-bottom:2px;}
+  .kt-ovn-box .nm{font-weight:600;overflow-wrap:anywhere;}
+  .kt-ovn-box .mt{font-size:11px;color:var(--sub);overflow-wrap:anywhere;}
+  .kt-ovn-old{background:var(--cond-damaged-bg);}
+  .kt-ovn-old .lbl{color:var(--cond-damaged);}
+  .kt-ovn-old .nm{text-decoration:line-through;text-decoration-color:rgba(220,38,38,.5);}
+  .kt-ovn-new{background:var(--cond-good-bg);}
+  .kt-ovn-new .lbl{color:var(--cond-good);}
+  .kt-ovn-empty{background:var(--panel);border:1px dashed var(--border);}
+  .kt-notes{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--sub);line-height:1.5;}
+  .kt-choice{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:12.5px;}
+  .kt-choice label{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:12.5px;color:var(--ink);font-weight:500;cursor:pointer;}
+  .kt-choice label input{margin-top:2px;}
+  .kt-choice-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);}
+  .kt-side textarea{min-height:70px;}
+  .kt-side textarea.bad{border-color:var(--cond-damaged);}
+  .kt-err{color:var(--cond-damaged);font-size:12px;min-height:16px;margin-top:4px;}
+  .kt-actions{display:flex;gap:8px;margin-top:10px;}
+  .kt-actions button{flex:1;}
+  .kt-flash{border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:10px;line-height:1.45;}
+  .kt-flash.ok{background:var(--cond-good-bg);color:#14532d;}
+  .kt-flash.bad{background:var(--cond-damaged-bg);color:#8c1d1d;}
+  .kt-flash.warn{background:var(--cond-fair-bg);color:#7a4a05;}
+  .kt-recent{margin-top:14px;}
+  .kt-recent-row{border-top:1px solid var(--border);padding:7px 0;font-size:12px;line-height:1.4;}
+  .kt-recent-row b{font-weight:700;}
+  .kt-recent-row .why{color:var(--sub);}
+  .kt-recent-row .when{color:var(--footer-muted);font-size:11px;}
 </style>
 </head>
 <body>
@@ -430,6 +549,34 @@
     <button class="tab-btn" data-tab="checkin">Check In</button>
     <button class="tab-btn" data-tab="activity">Recent Activity</button>
     <button class="tab-btn" data-tab="issues">Device Issues</button>
+    <!-- Admin only: shown by refreshKitsAccess() once the Credentials role says Admin. UI gating, not security. -->
+    <button class="tab-btn" data-tab="kits" id="tab-kits" hidden>Kits</button>
+  </div>
+
+  <!-- KITS (admin only) -->
+  <div class="panel" id="panel-kits" hidden>
+    <div class="kt-head">
+      <div>
+        <h2>Sesame kits</h2>
+        <div class="sync-status" id="kt-status"></div>
+      </div>
+      <div class="kt-head-actions">
+        <button id="kt-reload">Reload kits</button>
+      </div>
+    </div>
+    <div id="kt-banner"></div>
+    <div class="kt-layout">
+      <aside class="kt-pane kt-palette" aria-label="Spare items">
+        <div class="kt-pane-title"><span>Spares</span><span id="kt-spare-count"></span></div>
+        <input type="text" id="kt-search" placeholder="Search tag, model, serial…">
+        <div id="kt-spares"></div>
+      </aside>
+      <section aria-label="Kits">
+        <div class="kt-repair" id="kt-repair" data-kt-target="repair"></div>
+        <div class="kt-kits" id="kt-kits"></div>
+      </section>
+      <aside class="kt-pane kt-side" id="kt-side" aria-live="polite"></aside>
+    </div>
   </div>
 
   <!-- CHECK OUT -->
@@ -736,6 +883,13 @@ const LOG_EVENT_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environm
 // means a problem with the issue log breaks the issue log and nothing else.
 const ISSUES_LOAD_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/21/workflows/fa2ead94bdb44ea9853d423c18bf3966/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=oaoPbIDKqioi9Z1YaNUi3QnHIUwwLuamrTUOoxSUsrE";
 const ISSUES_LOG_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/26/workflows/18f419c2912d45ec96c4b0953ca44d98/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=Km6Bz_3j0i5LDtnLwG_401C98c9mrKFHJiFAfemZPPg";
+
+// Kits tab (admin only) — the 'KitSwap - Load' and 'KitSwap - Log' flows, built
+// from KIT_SWAP_SETUP.md. Deliberately placeholders: nothing in the Kits tab
+// calls out until the real flow URLs are pasted here. Same convention as the
+// constants above (the "PASTE_YOUR" prefix is what the loaders test for).
+const KIT_LOAD_URL = "PASTE_YOUR_KITSWAP_LOAD_FLOW_URL_HERE";
+const KIT_SWAP_LOG_URL = "PASTE_YOUR_KITSWAP_LOG_FLOW_URL_HERE";
 
 // What a session needs, per project. A project with no entry here shows no
 // checklist at all, so new projects can be added one at a time.
@@ -1676,8 +1830,12 @@ function kitTooltipHtml(devices){
 // Tabs
 // ---------------------------------------------------------------------------
 function activateTab(name){
+  // A hidden tab must not be reachable by a stale call either.
+  if (name === "kits" && !isKitsAdmin()) name = "checkout";
+  document.querySelector("main").classList.toggle("wide", name === "kits");
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
+  if (name === "kits") ktOnShow();
 }
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab));
@@ -3925,6 +4083,825 @@ function renderIssues(){
 }
 
 // ---------------------------------------------------------------------------
+// KITS (admin only)
+// ---------------------------------------------------------------------------
+// Five Sesame kits of five slots each, a palette of spares, and drag-and-drop
+// (with a tap-to-select fallback for touch) to swap items. Every change needs a
+// reason, is confirmed in the side panel with old vs new, and is POSTed ONCE to
+// KIT_SWAP_LOG_URL. Layouts, contracts, Office Script and flow steps are in
+// KIT_SWAP_SETUP.md.
+//
+// WHO SEES IT: the Credentials `role` is "Admin" (trimmed, case-insensitive).
+// That is the roster job title, not the per-shift sessionRole
+// (Moderating/Uploading) — two unrelated meanings of "role". This is UI gating
+// only: the flows behind it are open URLs, exactly like the rest of the site.
+//
+// WHAT THE SERVER OWNS: the roster (what is in each slot now) and the
+// append-only swap log. This page never edits a roster row itself; it sends one
+// action and the Log flow's Office Script applies it to both tables together.
+// After a confirmed save the page applies the same change locally so the grid
+// is right straight away; the next Reload shows what the workbook says.
+
+// Spares: the same project/location filter idea as Check Out (a device's
+// `bucket` is its project), but pinned instead of picked, and matched trimmed
+// and case-insensitively because the lab has been entered both ways.
+const KIT_SPARES_FILTER = { project: "Sesame", locations: ["LV Lab", "Las Vegas Lab"] };
+
+// What each kind of slot accepts. `match` is a case-insensitive substring of
+// the tracker's model, same technique as SESSION_REQUIREMENTS above. Order
+// matters only in that the first type that matches wins.
+const KIT_SLOT_TYPES = {
+  macbook: { label: "MacBook",                match: ["MacBook"] },
+  mic:     { label: "Ambi-Mic",               match: ["Ambi-Mic", "Ambi Mic", "AmbiMic"] },
+  camera:  { label: "Camera",                 match: ["Insta 360", "Camera"] },
+  radio:   { label: "Radio Wave Transmitter", match: ["Radio Wave Transmitter"] }
+};
+// Five slots per kit. `slot` is the value stored in the roster's Slot column.
+const KIT_SLOTS = [
+  { slot: "MacBook 1",              type: "macbook" },
+  { slot: "MacBook 2",              type: "macbook" },
+  { slot: "Ambi-Mic",               type: "mic" },
+  { slot: "Camera",                 type: "camera" },
+  { slot: "Radio Wave Transmitter", type: "radio" }
+];
+
+// Header names, verbatim, for the two tables (see ISSUE_FIELDS for why they sit
+// together). Columns are matched by header, never by position, so the owner can
+// add or reorder columns in Excel freely; only a RENAME of one of these breaks
+// a field. The three owner-verification checkbox columns on the log are not
+// listed on purpose: nothing here reads or writes them.
+const KIT_ROSTER_FIELDS = {
+  kit: "Kit", slot: "Slot", device: "Device", serial: "Serial Number",
+  tag: "Asset #", ref: "Device Ref", status: "Status"
+};
+const KIT_LOG_FIELDS = {
+  id: "Swap ID", ts: "Date/Time", admin: "Admin", action: "Action",
+  kit: "Kit", slot: "Slot",
+  oldDevice: "Old Device", oldSerial: "Old Serial Number", oldTag: "Old Asset #", oldRef: "Old Device Ref",
+  newDevice: "New Device", newSerial: "New Serial Number", newTag: "New Asset #", newRef: "New Device Ref",
+  fromKit: "From Kit", fromSlot: "From Slot", displacedTo: "Displaced To", reason: "Reason"
+};
+const KIT_REASON_MIN = 3;
+const KIT_STALE_MS = 60 * 1000;
+
+let ktKits = [];        // [{ name, slots: [{ slot, type, item|null }] }]
+let ktBroken = [];      // items currently in the Repair / Broken box
+let ktLog = [];         // normalized log rows, oldest first
+let ktLoading = false, ktLoadedAt = 0, ktLoadError = "", ktEverLoaded = false;
+let ktDrag = null;      // source being dragged
+let ktSelected = null;  // source picked by tap/click
+let ktPending = null;   // plan waiting in the side panel
+let ktSaving = false;
+let ktFlash = null;     // { kind: "ok"|"bad"|"warn", text }
+let ktDirty = false;    // a render was skipped mid-drag
+let ktSpareIndex = new Map(); // device id -> spare entry, rebuilt each render
+
+// ---- access -----------------------------------------------------------------
+// Read from the freshly loaded Credentials list, not from the copy saved in
+// localStorage at sign-in: if somebody's role is changed (or removed) in Excel
+// the next Load takes the tab away, and until the first Load lands it stays
+// hidden rather than trusting a stale login.
+function currentCredentialRole(){
+  if (!authInfo) return "";
+  const c = findCredential(authInfo.login);
+  return c ? c.role : "";
+}
+function isKitsAdmin(){
+  return normIdentity(currentCredentialRole()) === "admin";
+}
+
+function kitUrlMissing(url){ return !url || String(url).indexOf("PASTE_YOUR") === 0; }
+
+// Called after every render/load: shows or hides the tab and panel, and drops
+// everything held in memory when the person is not an admin.
+function refreshKitsAccess(){
+  const tab = document.getElementById("tab-kits");
+  const panel = document.getElementById("panel-kits");
+  if (!tab || !panel) return;
+  const ok = isKitsAdmin();
+  tab.hidden = !ok;
+  panel.hidden = !ok;
+  if (!ok){
+    if (panel.classList.contains("active") || tab.classList.contains("active")) activateTab("checkout");
+    ktResetAll();
+    return;
+  }
+  if (!ktEverLoaded && !ktLoading) loadKits();
+  // Re-rendering would drop the cursor out of a reason someone is typing, and
+  // the pending action's old-vs-new is only valid for the picture it was made on.
+  else if (!ktPending) renderKits();
+}
+
+function ktResetAll(){
+  ktKits = []; ktBroken = []; ktLog = []; ktEverLoaded = false; ktLoadError = "";
+  ktDrag = null; ktSelected = null; ktPending = null; ktSaving = false; ktFlash = null; ktDirty = false;
+  ["kt-spares", "kt-repair", "kt-kits", "kt-side", "kt-banner"].forEach(id => {
+    const el = document.getElementById(id); if (el) el.innerHTML = "";
+  });
+  document.body.classList.remove("kt-dragging", "kt-selecting");
+}
+
+// ---- items ------------------------------------------------------------------
+// An "item" is the same small shape wherever it came from: a tracker device, a
+// roster row, or a log row. Asset tags in the workbook can carry stray spaces,
+// so everything is trimmed here, once.
+function ktCleanId(v){ const s = String(v ?? "").trim(); return isBlankIdentity(s) ? "" : s; }
+function ktItem(name, serial, tag, ref){
+  return { name: String(name ?? "").trim(), serial: ktCleanId(serial), tag: ktCleanId(tag), ref: String(ref ?? "").trim() };
+}
+function ktItemKeys(it){
+  const k = [];
+  if (!it) return k;
+  if (it.ref) k.push("ref:" + it.ref.toLowerCase());
+  if (it.tag) k.push("tag:" + it.tag.toLowerCase());
+  if (it.serial) k.push("ser:" + it.serial.toLowerCase());
+  return k;
+}
+function ktSameItem(a, b){
+  if (!a || !b) return false;
+  const kb = new Set(ktItemKeys(b));
+  return ktItemKeys(a).some(x => kb.has(x));
+}
+function ktHasIdentity(it){ return ktItemKeys(it).length > 0; }
+function ktItemMeta(it){
+  if (!it) return "";
+  return [it.tag, it.serial && it.serial !== it.tag ? it.serial : ""].filter(Boolean).join(" · ") || "no tag recorded";
+}
+function ktItemLabel(it){
+  if (!it) return "Empty";
+  return (it.name || "Item") + " · " + (it.tag || it.serial || "no tag");
+}
+function ktTypeOfModel(model){
+  const m = String(model || "").toLowerCase();
+  const order = ["radio", "macbook", "mic", "camera"];
+  return order.find(t => KIT_SLOT_TYPES[t].match.some(n => m.includes(n.toLowerCase()))) || "";
+}
+function ktTrackerDeviceFor(item){
+  if (!item) return null;
+  return liveDevices.find(d =>
+    (item.ref && d.id === item.ref) ||
+    (item.tag && normIdentity(d.tag) === normIdentity(item.tag))) || null;
+}
+
+// ---- loading ----------------------------------------------------------------
+function ktMapRow(r, fields){
+  const out = {};
+  Object.keys(fields).forEach(k => { out[k] = String(r[fields[k]] ?? "").trim(); });
+  return out;
+}
+
+function ktBuildKits(rosterRows){
+  const rows = (rosterRows || []).map(r => ktMapRow(r, KIT_ROSTER_FIELDS)).filter(r => r.kit);
+  const names = [...new Set(rows.map(r => r.kit))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  return names.map(name => ({
+    name,
+    slots: KIT_SLOTS.map(def => {
+      const row = rows.find(r => r.kit === name && normIdentity(r.slot) === normIdentity(def.slot));
+      const item = row && normIdentity(row.status) !== "empty"
+        ? ktItem(row.device, row.serial, row.tag, row.ref) : null;
+      return { slot: def.slot, type: def.type, item: item && (item.name || ktHasIdentity(item)) ? item : null };
+    })
+  }));
+}
+
+// Walks the log oldest-first: a "broken" action puts its old item in the
+// Repair / Broken box and a later "restore" of the same item takes it out.
+function ktDeriveBroken(logRows){
+  let list = [];
+  logRows.forEach(r => {
+    if (r.action === "broken"){
+      const it = ktItem(r.oldDevice, r.oldSerial, r.oldTag, r.oldRef);
+      if (ktHasIdentity(it) && !list.some(b => ktSameItem(b, it))) list.push(it);
+    } else if (r.action === "restore"){
+      const it = ktItem(r.newDevice, r.newSerial, r.newTag, r.newRef);
+      list = list.filter(b => !ktSameItem(b, it));
+    }
+  });
+  return list;
+}
+
+async function loadKits(){
+  if (!isKitsAdmin() || ktLoading) return;
+  if (kitUrlMissing(KIT_LOAD_URL)){
+    ktLoadError = "KIT_LOAD_URL isn't set yet — build the 'KitSwap - Load' flow (KIT_SWAP_SETUP.md) and paste its URL into index.html.";
+    renderKits();
+    return;
+  }
+  ktLoading = true;
+  renderKtStatus();
+  try {
+    const res = await fetch(KIT_LOAD_URL, { method: "POST" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if (!isKitsAdmin()) return; // role changed while this was in flight
+    const seen = new Set();
+    ktLog = (data.log || []).map(r => ktMapRow(r, KIT_LOG_FIELDS))
+      .filter(r => r.id && !seen.has(r.id) && (seen.add(r.id), true));
+    ktKits = ktBuildKits(data.roster);
+    ktBroken = ktDeriveBroken(ktLog);
+    ktLoadError = "";
+    ktEverLoaded = true;
+    // Whatever was half-staged was based on the old picture.
+    if (!ktSaving){ ktPending = null; ktSelected = null; }
+  } catch (err){
+    console.error("Kit load failed:", err);
+    ktLoadError = "Couldn't load the kits — check KIT_LOAD_URL and the 'KitSwap - Load' flow, then reload.";
+  } finally {
+    ktLoading = false;
+    ktLoadedAt = Date.now();
+    renderKits();
+  }
+}
+
+// ---- derived: spares --------------------------------------------------------
+// A spare is a tracker device in Sesame / the Las Vegas lab, of a type a kit
+// takes, that is not: checked out, held by an unresolved Device Issue, already
+// in a kit, or sitting in the Repair / Broken box. Nothing is stored for
+// "spares" — it is recomputed, so an item that leaves a kit is a spare again
+// the moment the kit changes, provided the tracker places it in that lab.
+function ktSpares(){
+  const held = new Set();
+  ktKits.forEach(k => k.slots.forEach(s => ktItemKeys(s.item).forEach(x => held.add(x))));
+  ktBroken.forEach(b => ktItemKeys(b).forEach(x => held.add(x)));
+  const blocked = blockedDeviceMap();
+  const out = openDeviceIds();
+  const project = normIdentity(KIT_SPARES_FILTER.project);
+  const locations = KIT_SPARES_FILTER.locations.map(normIdentity);
+  return liveDevices
+    .filter(d => d.status !== "broken" && normIdentity(d.bucket) === project &&
+                 locations.includes(normIdentity(d.location)) && !blocked.has(d.id) && !out.has(d.id))
+    .map(d => ({ device: d, item: ktItem(d.model, d.serial, d.tag, d.id), type: ktTypeOfModel(d.model) }))
+    .filter(e => e.type && !ktItemKeys(e.item).some(x => held.has(x)))
+    .sort((a, b) => (a.item.tag || a.item.serial).localeCompare(b.item.tag || b.item.serial, undefined, { numeric: true }));
+}
+
+// ---- drop rules -------------------------------------------------------------
+function ktSlotRef(kit, slot){
+  const k = ktKits.find(x => x.name === kit);
+  return k ? k.slots.find(s => s.slot === slot) || null : null;
+}
+function ktSourceItem(src){ return src ? src.item : null; }
+function ktSourceType(src){
+  if (!src) return "";
+  if (src.kind === "kit") { const s = ktSlotRef(src.kit, src.slot); return s ? s.type : ""; }
+  if (src.kind === "spare") return src.type;
+  return "";
+}
+
+// Can `src` be dropped on `target` ({kind:"slot",kit,slot} or {kind:"repair"})?
+// Returns { ok, reason, hint } — `reason` is spelled out where it is shown.
+function ktCheckDrop(src, target){
+  if (!src) return { ok: false, reason: "Nothing selected", hint: "Nothing picked up" };
+  if (target.kind === "repair"){
+    if (src.kind === "repair") return { ok: false, reason: "Already in Repair / Broken", hint: "Already there" };
+    return { ok: true, hint: "Mark broken" };
+  }
+  const slot = ktSlotRef(target.kit, target.slot);
+  if (!slot) return { ok: false, reason: "Unknown slot", hint: "Unknown slot" };
+  if (src.kind === "repair"){
+    return { ok: false, reason: "Items in Repair / Broken go back to spares first (Return to service)", hint: "Return to service first" };
+  }
+  const type = ktSourceType(src);
+  if (type !== slot.type){
+    return { ok: false, hint: "Needs a " + KIT_SLOT_TYPES[slot.type].label,
+      reason: "This slot takes a " + KIT_SLOT_TYPES[slot.type].label + ", not a " + (KIT_SLOT_TYPES[type] ? KIT_SLOT_TYPES[type].label : "different item") };
+  }
+  if (src.kind === "kit"){
+    if (src.kit === target.kit){
+      return { ok: false, hint: "Same kit", reason: "That is the same kit — move items between kits, or use a spare" };
+    }
+    return { ok: true, hint: "Move here" };
+  }
+  return { ok: true, hint: slot.item ? "Replace" : "Fill" };
+}
+
+// ---- plans ------------------------------------------------------------------
+// A plan is one admin action, fully described, before anything is saved.
+//   replace  spare -> occupied slot          old item goes back to spares
+//   fill     spare -> empty slot
+//   move     item in one kit -> a slot in ANOTHER kit
+//              target empty:     item moves, its old slot is left empty
+//              target occupied:  the displaced item either SWAPS into the
+//                                vacated slot (default: both kits stay full)
+//                                or goes back to spares (vacated slot empty)
+//   broken   kit item or spare -> Repair / Broken (a kit slot is left empty)
+//   restore  Repair / Broken item -> back to spares ("Return to service")
+function ktBuildPlan(src, target){
+  const base = { id: "ksw-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    reason: "", unknown: false, error: "" };
+  if (src.kind === "repair"){
+    return { ...base, action: "restore", kit: "", slot: "", oldItem: null, newItem: src.item,
+      fromKit: "", fromSlot: "", displacedTo: "" };
+  }
+  if (target.kind === "repair"){
+    return { ...base, action: "broken", kit: src.kind === "kit" ? src.kit : "", slot: src.kind === "kit" ? src.slot : "",
+      oldItem: src.item, newItem: null, fromKit: "", fromSlot: "", displacedTo: "" };
+  }
+  const slot = ktSlotRef(target.kit, target.slot);
+  if (src.kind === "spare"){
+    return { ...base, action: slot.item ? "replace" : "fill", kit: target.kit, slot: target.slot,
+      oldItem: slot.item, newItem: src.item, fromKit: "", fromSlot: "",
+      displacedTo: slot.item ? "spares" : "" };
+  }
+  return { ...base, action: "move", kit: target.kit, slot: target.slot, oldItem: slot.item, newItem: src.item,
+    fromKit: src.kit, fromSlot: src.slot, displacedTo: slot.item ? "swap" : "" };
+}
+
+function ktActionTitle(plan){
+  return { replace: "Replace item", fill: "Fill empty slot", move: "Move between kits",
+           broken: "Mark as broken", restore: "Return to service" }[plan.action] || plan.action;
+}
+
+// The before/after rows shown in the confirm panel, and also what the apply
+// step does to the grid — one description for both so they cannot disagree.
+function ktPlanChanges(plan){
+  const where = (k, s) => k + " · " + s;
+  switch (plan.action){
+    case "replace":
+    case "fill":
+      return [{ where: where(plan.kit, plan.slot), old: plan.oldItem, new: plan.newItem }];
+    case "move": {
+      const rows = [{ where: where(plan.kit, plan.slot), old: plan.oldItem, new: plan.newItem }];
+      rows.push({ where: where(plan.fromKit, plan.fromSlot), old: plan.newItem,
+        new: plan.displacedTo === "swap" ? plan.oldItem : null });
+      return rows;
+    }
+    case "broken":
+      return plan.kit
+        ? [{ where: where(plan.kit, plan.slot), old: plan.oldItem, new: null }]
+        : [{ where: "Spares", old: plan.oldItem, new: "Repair / Broken" }];
+    case "restore":
+      return [{ where: "Repair / Broken", old: "Repair / Broken", new: plan.newItem }];
+  }
+  return [];
+}
+function ktPlanNotes(plan){
+  switch (plan.action){
+    case "replace": return [ktItemLabel(plan.oldItem) + " goes back to spares."];
+    case "fill": return [];
+    case "move":
+      if (!plan.oldItem) return [plan.fromKit + " · " + plan.fromSlot + " is left empty until you fill it."];
+      return plan.displacedTo === "swap"
+        ? [ktItemLabel(plan.oldItem) + " takes the place " + ktItemLabel(plan.newItem) + " leaves, so both kits stay full."]
+        : [ktItemLabel(plan.oldItem) + " goes back to spares.", plan.fromKit + " · " + plan.fromSlot + " is left empty until you fill it."];
+    case "broken":
+      return plan.kit ? ["The slot stays empty until you fill it with a spare.", "The item will not be offered as a spare while it is in Repair / Broken."]
+                      : ["The item will not be offered as a spare while it is in Repair / Broken."];
+    case "restore": return ["The item becomes a spare again (if the tracker has it in the lab and no open issue)."];
+  }
+  return [];
+}
+
+// The flat JSON the Log flow receives. Every field is always present, a plain
+// string, "" when it does not apply. Names mirror the Office Script parameters.
+function ktPayload(plan){
+  const o = plan.oldItem || ktItem("", "", "", ""), n = plan.newItem || ktItem("", "", "", "");
+  return {
+    id: plan.id, ts: pacificTimestamp(new Date()),
+    admin: (authInfo && (authInfo.name || authInfo.login)) || "",
+    action: plan.action, kit: plan.kit, slot: plan.slot,
+    oldDevice: o.name, oldSerial: o.serial, oldTag: o.tag, oldRef: o.ref,
+    newDevice: n.name, newSerial: n.serial, newTag: n.tag, newRef: n.ref,
+    fromKit: plan.fromKit, fromSlot: plan.fromSlot, displacedTo: plan.displacedTo,
+    reason: plan.reason.trim()
+  };
+}
+
+function ktApplyPlan(plan){
+  switch (plan.action){
+    case "replace":
+    case "fill": ktSlotRef(plan.kit, plan.slot).item = plan.newItem; break;
+    case "move": {
+      ktSlotRef(plan.kit, plan.slot).item = plan.newItem;
+      ktSlotRef(plan.fromKit, plan.fromSlot).item = plan.displacedTo === "swap" ? plan.oldItem : null;
+      break;
+    }
+    case "broken":
+      if (plan.kit) ktSlotRef(plan.kit, plan.slot).item = null;
+      ktBroken.push(plan.oldItem);
+      break;
+    case "restore": ktBroken = ktBroken.filter(b => !ktSameItem(b, plan.newItem)); break;
+  }
+}
+
+// HOOK — Hardware Tracker sync. NOT BUILT. The plan is for the tracker's `kit`
+// field (and `status: broken`) to follow what is decided here. When that flow
+// exists, call it from this one place with the saved entry; `entry` is the
+// exact payload the Log flow received (see KIT_SWAP_SETUP.md, "Tracker sync").
+// Do not add a second write path anywhere else.
+function ktAfterSwapSaved(entry){ /* intentionally empty */ }
+
+// ---- saving -----------------------------------------------------------------
+async function ktConfirm(){
+  if (!ktPending || ktSaving || ktPending.unknown) return;
+  const plan = ktPending;
+  if (plan.reason.trim().length < KIT_REASON_MIN){
+    plan.error = "A reason is required.";
+    renderKtSide();
+    return;
+  }
+  if (kitUrlMissing(KIT_SWAP_LOG_URL)){
+    plan.error = "KIT_SWAP_LOG_URL isn't set yet — build the 'KitSwap - Log' flow (KIT_SWAP_SETUP.md) and paste its URL into index.html.";
+    renderKtSide();
+    return;
+  }
+  ktSaving = true; plan.error = "";
+  renderKtSide();
+  const payload = ktPayload(plan);
+  // One POST per confirmed action. The id was minted when the action was
+  // staged, so any resend of this same action (including postJsonWithRetry's
+  // 429/5xx retries) carries the same id and the flow drops the duplicate.
+  // 504/408 are never retried there; they come back as unknown.
+  const result = await postJsonWithRetry(KIT_SWAP_LOG_URL, payload, "Kit swap");
+  ktSaving = false;
+  if (!result.ok){
+    if (result.unknown){
+      plan.unknown = true;
+      plan.error = "The server didn't answer in time — this may still have been saved. Reload the kits to check before doing it again.";
+    } else {
+      plan.error = "Not saved. If somebody else just changed these kits, reload and try again.";
+    }
+    renderKtSide();
+    return;
+  }
+  ktApplyPlan(plan);
+  ktLog.push({ ...payload });
+  ktPending = null; ktSelected = null;
+  ktFlash = { kind: "ok", text: ktActionTitle(plan) + " saved and logged (" + plan.id + ")." };
+  try { ktAfterSwapSaved(payload); } catch (err){ console.warn("Tracker sync hook failed:", err); }
+  renderKits();
+}
+
+// ---- staging ----------------------------------------------------------------
+function ktStage(src, target){
+  if (ktSaving) return;
+  ktPending = ktBuildPlan(src, target);
+  ktSelected = null; ktFlash = null;
+  ktClearTargets();
+  renderKits();
+  const ta = document.getElementById("kt-reason");
+  if (ta){
+    ta.focus({ preventScroll: true });
+    if (window.matchMedia("(max-width:1100px)").matches) ta.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+}
+function ktCancelPending(){
+  if (ktSaving) return;
+  ktPending = null; ktFlash = null;
+  renderKits();
+}
+
+// ---- target highlighting (shared by drag and tap-select) ---------------------
+function ktTargetOf(el){
+  if (!el) return null;
+  if (el.dataset.ktTarget === "repair") return { kind: "repair" };
+  if (el.dataset.ktTarget === "slot") return { kind: "slot", kit: el.dataset.kit, slot: el.dataset.slot };
+  return null;
+}
+function ktMarkTargets(src){
+  document.querySelectorAll("#panel-kits [data-kt-target]").forEach(el => {
+    const chk = ktCheckDrop(src, ktTargetOf(el));
+    el.classList.toggle("valid", chk.ok);
+    el.classList.toggle("invalid", !chk.ok);
+    el.dataset.hint = chk.hint || "";
+    el.tabIndex = chk.ok && ktSelected ? 0 : -1;
+  });
+}
+function ktClearTargets(){
+  document.querySelectorAll("#panel-kits [data-kt-target]").forEach(el => {
+    el.classList.remove("valid", "invalid", "hover", "flash");
+    el.removeAttribute("data-hint");
+    el.removeAttribute("tabindex");
+  });
+  document.body.classList.remove("kt-dragging", "kt-selecting");
+}
+
+function ktSourceFromCard(card){
+  if (!card) return null;
+  if (card.dataset.ktSrc === "spare"){
+    const e = ktSpareIndex.get(card.dataset.dev);
+    return e ? { kind: "spare", item: e.item, type: e.type, dev: card.dataset.dev } : null;
+  }
+  if (card.dataset.ktSrc === "kit"){
+    const s = ktSlotRef(card.dataset.kit, card.dataset.slot);
+    return s && s.item ? { kind: "kit", kit: card.dataset.kit, slot: card.dataset.slot, item: s.item } : null;
+  }
+  return null;
+}
+function ktSameSource(a, b){
+  if (!a || !b || a.kind !== b.kind) return false;
+  return a.kind === "kit" ? (a.kit === b.kit && a.slot === b.slot) : ktSameItem(a.item, b.item);
+}
+
+function ktSelect(src){
+  ktSelected = src;
+  ktFlash = null;
+  if (src && ktPending && !ktSaving) ktPending = null;
+  renderKits();
+}
+
+// ---- rendering --------------------------------------------------------------
+function ktBadgesFor(item){
+  const dev = ktTrackerDeviceFor(item);
+  if (!dev) return "";
+  let h = "";
+  if (blockedDeviceMap().has(dev.id)) h += '<span class="kt-badge issue" title="Open device issue">Issue</span>';
+  if (openDeviceIds().has(dev.id)) h += '<span class="kt-badge out" title="Checked out right now">Out</span>';
+  return h;
+}
+
+function ktCardHtml(item, attrs, extraClass, badges){
+  return `<div class="kt-card ${extraClass || ""}" draggable="true" tabindex="0" role="button" ${attrs}
+      aria-label="${escapeHtml(ktItemLabel(item))}" title="${escapeHtml(item.name + " · " + ktItemMeta(item))}">
+    <span class="kt-grip" aria-hidden="true">⠿</span>
+    <div class="kt-card-main"><div class="kt-card-name">${escapeHtml(item.name || "Item")}</div>
+      <div class="kt-card-meta">${escapeHtml(item.tag || item.serial || "no tag recorded")}</div></div>${badges || ""}</div>`;
+}
+
+function renderKtStatus(){
+  const el = document.getElementById("kt-status");
+  if (!el) return;
+  el.textContent = ktLoading ? "Loading kits…"
+    : ktEverLoaded ? "Kits as of " + new Date(ktLoadedAt).toLocaleTimeString() : "";
+}
+
+function renderKtBanner(){
+  const el = document.getElementById("kt-banner");
+  const msgs = [];
+  if (ktLoadError) msgs.push(`<div class="kt-banner err">${escapeHtml(ktLoadError)}</div>`);
+  if (!issuesReachable) msgs.push('<div class="kt-banner">The Device Issues list could not be loaded, so spares with an open issue may be listed. Check with the Hardware Tracking Owner before using one.</div>');
+  el.innerHTML = msgs.join("");
+}
+
+function renderKtSpares(){
+  const q = (document.getElementById("kt-search").value || "").trim().toLowerCase();
+  const all = ktSpares();
+  ktSpareIndex = new Map(all.map(e => [e.device.id, e]));
+  const shown = all.filter(e => !q || [e.item.tag, e.item.name, e.item.serial].join(" ").toLowerCase().includes(q));
+  document.getElementById("kt-spare-count").textContent = all.length === 1 ? "1 spare" : all.length + " spares";
+  const selectedDev = ktSelected && ktSelected.kind === "spare" ? ktSelected.dev : "";
+  document.getElementById("kt-spares").innerHTML = Object.keys(KIT_SLOT_TYPES).map(t => {
+    const list = shown.filter(e => e.type === t);
+    return `<div class="kt-group"><div class="kt-group-head">${escapeHtml(KIT_SLOT_TYPES[t].label)}<span>${list.length}</span></div>` +
+      (list.length
+        ? list.map(e => ktCardHtml(e.item, `data-kt-src="spare" data-dev="${escapeHtml(e.device.id)}"`,
+            selectedDev === e.device.id ? "selected" : "")).join("")
+        : '<div class="kt-none">None available</div>') + "</div>";
+  }).join("");
+}
+
+function renderKtRepair(){
+  const el = document.getElementById("kt-repair");
+  el.innerHTML = `<div class="kt-repair-top"><div><div class="kt-repair-title">🔧 Repair / Broken</div>
+      <div class="kt-repair-sub">Drop a kit item or a spare here to mark it broken.</div></div>
+      <div class="kt-repair-sub">${ktBroken.length} in repair</div></div>` +
+    (ktBroken.length
+      ? `<div class="kt-repair-items">${ktBroken.map((b, i) => `<div class="kt-repair-item"><div><b>${escapeHtml(b.name || "Item")}</b><br><span>${escapeHtml(ktItemMeta(b))}</span></div>
+          <button data-kt-restore="${i}">Return to service</button></div>`).join("")}</div>`
+      : "");
+}
+
+function renderKtKits(){
+  const sel = ktSelected && ktSelected.kind === "kit" ? ktSelected : null;
+  document.getElementById("kt-kits").innerHTML = ktKits.length === 0
+    ? '<div class="empty-hint">No kits loaded.</div>'
+    : ktKits.map(k => {
+      const filled = k.slots.filter(s => s.item).length;
+      return `<div class="kt-kit"><div class="kt-kit-head"><div class="kt-kit-name">${escapeHtml(k.name)}</div>
+        <span class="kt-kit-count ${filled < k.slots.length ? "gap" : ""}">${filled}/${k.slots.length}</span></div>` +
+        k.slots.map(s => `<div class="kt-slot" data-kt-target="slot" data-kit="${escapeHtml(k.name)}" data-slot="${escapeHtml(s.slot)}">
+          <div class="kt-slot-label">${escapeHtml(s.slot)}</div>
+          ${s.item
+            ? ktCardHtml(s.item, `data-kt-src="kit" data-kit="${escapeHtml(k.name)}" data-slot="${escapeHtml(s.slot)}"`,
+                sel && sel.kit === k.name && sel.slot === s.slot ? "selected" : "", ktBadgesFor(s.item))
+            : `<div class="kt-empty">Empty — drop a ${escapeHtml(KIT_SLOT_TYPES[s.type].label)}</div>`}
+        </div>`).join("") + "</div>";
+    }).join("");
+}
+
+function ktItemBox(v, kind){
+  const cls = kind === "old" ? "kt-ovn-old" : "kt-ovn-new";
+  const lbl = kind === "old" ? "Current" : "New";
+  if (v === null || v === undefined || v === "")
+    return `<div class="kt-ovn-box kt-ovn-empty"><div class="lbl" style="color:var(--sub)">${lbl}</div><div class="nm">Empty</div></div>`;
+  if (typeof v === "string")
+    return `<div class="kt-ovn-box ${cls}"><div class="lbl">${lbl}</div><div class="nm">${escapeHtml(v)}</div></div>`;
+  return `<div class="kt-ovn-box ${cls}"><div class="lbl">${lbl}</div><div class="nm">${escapeHtml(v.name || "Item")}</div>
+    <div class="mt">${escapeHtml(ktItemMeta(v))}</div></div>`;
+}
+
+function renderKtSide(){
+  const el = document.getElementById("kt-side");
+  if (!el) return;
+  const flash = ktFlash ? `<div class="kt-flash ${ktFlash.kind}">${escapeHtml(ktFlash.text)}</div>` : "";
+  if (ktPending){
+    const p = ktPending;
+    const choice = p.action === "move" && p.oldItem ? `<div class="kt-choice"><div class="kt-choice-title">The item being displaced</div>
+        <label><input type="radio" name="kt-disp" value="swap" ${p.displacedTo === "swap" ? "checked" : ""}> <span>Swap it into ${escapeHtml(p.fromKit)} · ${escapeHtml(p.fromSlot)} (both kits stay full)</span></label>
+        <label><input type="radio" name="kt-disp" value="spares" ${p.displacedTo === "spares" ? "checked" : ""}> <span>Send it back to spares (leaves ${escapeHtml(p.fromKit)} · ${escapeHtml(p.fromSlot)} empty)</span></label></div>` : "";
+    const reasonOk = p.reason.trim().length >= KIT_REASON_MIN;
+    el.innerHTML = `${flash}<h4>${escapeHtml(ktActionTitle(p))}</h4>
+      <div class="kt-sub">Check the change, give a reason, then confirm. Nothing is saved until you do.</div>
+      ${ktPlanChanges(p).map(c => `<div class="kt-change"><div class="kt-change-where">${escapeHtml(c.where)}</div>
+        <div class="kt-ovn">${ktItemBox(c.old, "old")}<div class="kt-ovn-arrow">→</div>${ktItemBox(c.new, "new")}</div></div>`).join("")}
+      <ul class="kt-notes">${ktPlanNotes(p).map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul>
+      ${choice}
+      <label for="kt-reason">Reason <span style="font-weight:400">(required)</span></label>
+      <textarea id="kt-reason" placeholder="e.g. Screen cracked at the Tuesday shoot" ${ktSaving || p.unknown ? "disabled" : ""}>${escapeHtml(p.reason)}</textarea>
+      <div class="kt-err" id="kt-err">${escapeHtml(p.error)}</div>
+      <div class="kt-actions">
+        <button id="kt-cancel" ${ktSaving ? "disabled" : ""}>Cancel</button>
+        ${p.unknown
+          ? '<button class="primary" id="kt-reload-after">Reload kits</button>'
+          : `<button class="primary" id="kt-confirm" ${reasonOk && !ktSaving ? "" : "disabled"}>${ktSaving ? "Saving…" : "Confirm & log"}</button>`}
+      </div>`;
+    return;
+  }
+  const hint = ktSelected
+    ? `<div class="kt-flash warn"><b>${escapeHtml(ktItemLabel(ktSelected.item))}</b> is selected. Tap a highlighted slot, or the Repair / Broken box. Tap the item again to unselect.</div>`
+    : "";
+  const recent = ktLog.slice(-6).reverse();
+  el.innerHTML = `${flash}${hint}<h4>Properties</h4>
+    <div class="kt-sub">Drag a spare onto a slot to replace what is there, drag an item to a slot in another kit to move it, or drop anything on Repair / Broken.
+    On a touch screen, tap an item, then tap where it should go.</div>
+    <div class="kt-recent"><div class="kt-pane-title"><span>Recent changes</span></div>
+      ${recent.length ? recent.map(r => `<div class="kt-recent-row"><b>${escapeHtml(r.action)}</b> ${escapeHtml(r.kit ? r.kit + " · " + r.slot : "")}
+        ${r.oldDevice || r.oldTag ? escapeHtml((r.oldTag || r.oldDevice)) : "—"} → ${r.newDevice || r.newTag ? escapeHtml(r.newTag || r.newDevice) : "—"}
+        <div class="why">${escapeHtml(r.reason)}</div><div class="when">${escapeHtml(r.admin)} · ${escapeHtml(r.ts)}</div></div>`).join("")
+        : '<div class="kt-none">Nothing logged yet.</div>'}
+    </div>`;
+}
+
+function renderKits(){
+  if (!isKitsAdmin()) return;
+  if (ktDrag){ ktDirty = true; return; }
+  renderKtStatus();
+  renderKtBanner();
+  renderKtSpares();
+  renderKtRepair();
+  renderKtKits();
+  renderKtSide();
+  if (ktSelected){
+    ktMarkTargets(ktSelected);
+    document.body.classList.add("kt-selecting");
+  } else {
+    ktClearTargets();
+  }
+}
+
+// ---- events -----------------------------------------------------------------
+(function wireKits(){
+  const panel = document.getElementById("panel-kits");
+
+  document.getElementById("kt-reload").addEventListener("click", () => { if (!ktSaving) loadKits(); });
+  document.getElementById("kt-search").addEventListener("input", () => { if (isKitsAdmin()) renderKtSpares(); if (ktSelected) ktMarkTargets(ktSelected); });
+
+  panel.addEventListener("dragstart", e => {
+    const card = e.target.closest && e.target.closest(".kt-card[data-kt-src]");
+    const src = ktSourceFromCard(card);
+    if (!src || ktSaving){ e.preventDefault(); return; }
+    ktDrag = src;
+    ktSelected = null;
+    try { e.dataTransfer.setData("text/plain", ktItemLabel(src.item)); e.dataTransfer.effectAllowed = "move"; } catch (err){ /* older browsers */ }
+    // Class changes are deferred a tick: restyling the dragged node inside
+    // dragstart makes some browsers cancel the drag.
+    setTimeout(() => {
+      if (!ktDrag) return;
+      card.classList.add("dragging");
+      document.body.classList.add("kt-dragging");
+      ktMarkTargets(ktDrag);
+    }, 0);
+  });
+
+  panel.addEventListener("dragend", () => {
+    ktDrag = null;
+    ktClearTargets();
+    document.querySelectorAll("#panel-kits .kt-card.dragging").forEach(c => c.classList.remove("dragging"));
+    if (ktDirty){ ktDirty = false; renderKits(); }
+  });
+
+  function targetEl(e){ return e.target.closest && e.target.closest("[data-kt-target]"); }
+
+  // dragenter and dragover share one handler. dragover keeps firing while the
+  // pointer sits on a target in a real browser, but not every environment
+  // repeats it, so the highlight is also applied on enter.
+  function onOver(e){
+    if (!ktDrag) return;
+    const el = targetEl(e);
+    if (!el) return;
+    const chk = ktCheckDrop(ktDrag, ktTargetOf(el));
+    el.classList.add("hover");
+    // Cancelled either way so the browser keeps sending events to this slot;
+    // dropEffect "none" is what shows the not-allowed cursor and blocks the drop.
+    e.preventDefault();
+    e.dataTransfer.dropEffect = chk.ok ? "move" : "none";
+    if (!chk.ok) el.dataset.hint = "\u2715 " + chk.hint;
+  }
+  panel.addEventListener("dragenter", onOver);
+  panel.addEventListener("dragover", onOver);
+
+  // Safari reports no relatedTarget on dragleave, so "did we really leave this
+  // target?" is answered from the pointer position instead.
+  panel.addEventListener("dragleave", e => {
+    const el = targetEl(e);
+    if (!el) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (under && el.contains(under)) return;
+    el.classList.remove("hover");
+    if (ktDrag){ el.dataset.hint = ktCheckDrop(ktDrag, ktTargetOf(el)).hint || ""; }
+  });
+
+  panel.addEventListener("drop", e => {
+    const el = targetEl(e);
+    if (!ktDrag || !el) return;
+    e.preventDefault();
+    const target = ktTargetOf(el);
+    const src = ktDrag;
+    const chk = ktCheckDrop(src, target);
+    ktDrag = null;
+    ktClearTargets();
+    if (!chk.ok){
+      ktFlash = { kind: "bad", text: chk.reason + "." };
+      renderKits();
+      return;
+    }
+    ktStage(src, target);
+  });
+
+  // Tap / click: select an item, then tap a highlighted target. This is the
+  // touch fallback — most touch browsers do not fire HTML5 drag events.
+  panel.addEventListener("click", e => {
+    const restore = e.target.closest && e.target.closest("[data-kt-restore]");
+    if (restore){
+      const item = ktBroken[Number(restore.dataset.ktRestore)];
+      if (item && !ktSaving) ktStage({ kind: "repair", item }, { kind: "spares" });
+      return;
+    }
+    const slotEl = e.target.closest && e.target.closest("[data-kt-target]");
+    const card = e.target.closest && e.target.closest(".kt-card[data-kt-src]");
+    if (ktSelected && slotEl){
+      const own = card && ktSameSource(ktSourceFromCard(card), ktSelected);
+      if (!own){
+        const target = ktTargetOf(slotEl);
+        const chk = ktCheckDrop(ktSelected, target);
+        if (chk.ok){ ktStage(ktSelected, target); return; }
+        ktFlash = { kind: "bad", text: chk.reason + "." };
+        renderKtSide();
+        slotEl.classList.add("flash");
+        slotEl.dataset.hint = "✕ " + chk.hint;
+        setTimeout(() => { slotEl.classList.remove("flash"); slotEl.dataset.hint = ""; }, 1600);
+        return;
+      }
+    }
+    if (card && !ktSaving){
+      const src = ktSourceFromCard(card);
+      ktSelect(src && ktSameSource(src, ktSelected) ? null : src);
+    }
+  });
+
+  panel.addEventListener("keydown", e => {
+    if (e.key === "Escape" && ktSelected){ ktSelect(null); return; }
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".kt-card, [data-kt-target]")){
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+
+  // The side panel is re-rendered by state changes, so its controls are wired
+  // by delegation. Typing in the reason box must NOT re-render it (that would
+  // drop focus), so it only toggles the button.
+  const side = document.getElementById("kt-side");
+  side.addEventListener("input", e => {
+    if (e.target.id !== "kt-reason" || !ktPending) return;
+    ktPending.reason = e.target.value;
+    ktPending.error = "";
+    const ok = ktPending.reason.trim().length >= KIT_REASON_MIN;
+    const btn = document.getElementById("kt-confirm");
+    if (btn) btn.disabled = !ok || ktSaving;
+    document.getElementById("kt-err").textContent = "";
+    e.target.classList.remove("bad");
+  });
+  side.addEventListener("change", e => {
+    if (e.target.name === "kt-disp" && ktPending){ ktPending.displacedTo = e.target.value; renderKtSide(); }
+  });
+  side.addEventListener("click", e => {
+    if (e.target.id === "kt-confirm") ktConfirm();
+    else if (e.target.id === "kt-cancel") ktCancelPending();
+    else if (e.target.id === "kt-reload-after") loadKits();
+  });
+  side.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.id === "kt-reason") ktConfirm();
+  });
+})();
+
+// Shown (or re-shown) whenever the Kits tab is opened.
+function ktOnShow(){
+  if (!isKitsAdmin()) return;
+  if (!ktLoading && Date.now() - ktLoadedAt > KIT_STALE_MS && !ktPending && !ktSaving) loadKits();
+  else renderKits();
+}
+
+// ---------------------------------------------------------------------------
 // Render everything + polling
 // ---------------------------------------------------------------------------
 function renderAll(){
@@ -3933,6 +4910,8 @@ function renderAll(){
   renderActivity();
   renderIssues();
   maybeShowOverdueReminder();
+  // Every Load ends in a renderAll, so the admin check is repeated each time.
+  refreshKitsAccess();
 }
 
 function escapeHtml(s){

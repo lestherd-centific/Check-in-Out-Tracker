@@ -171,6 +171,8 @@ Excel returns each column under its **header name verbatim**, spaces and all —
 
 ## 3. Office Scripts in this folder
 
+`KitSwap-Log.OfficeScript.ts` belongs to the admin-only Kits tab, which has its own document: see `KIT_SWAP_SETUP.md`.
+
 `CheckoutLog-LogEvent.OfficeScript.ts` and `DeviceIssues-LogIssue.OfficeScript.ts` are **reference copies** of the scripts that live in Excel. Nothing executes them from here.
 
 If you change a script, change it in Excel first (Automate → the script → Save), then update the copy here. A stale copy is a trap: pasting it back into Power Automate later would drop whatever column was added since, and it would look like it worked.
@@ -211,7 +213,7 @@ Pagination is per-action and only appears when an action is selected. It exists 
 
 - **Timestamps on CheckoutLog are the submitting browser's local clock.** Issue reports are Pacific with the zone labelled; the check-out log is not, so the two are not directly comparable. A fix is written and tested but not shipped.
 - **No notifications.** Overdue equipment and new issue reports are visible in the Hardware Tracker, but nothing emails or messages anyone — somebody has to look. The Log Issue flow is the natural place to add one.
-- **Roles are not enforced.** The `role` column is read and displayed; nothing restricts what anyone can do.
+- **Roles are only enforced in the UI.** The `role` column is read and displayed, and the Kits tab (see `KIT_SWAP_SETUP.md`) is shown to `Admin` only, but that is page-level gating: the flows are open URLs, so nothing server-side restricts what anyone can do.
 - **Sign-in is attribution, not security.** A login name identifies who did something. Anyone who views the page source can see the flow URLs.
 - **Destinations are maintained by hand** — see section 1a.
 - **The moderator timeline in the Hardware Tracker reads `modName` only.** Until that repo reads the new `partner` column, a paired moderator still shows as idle there.
