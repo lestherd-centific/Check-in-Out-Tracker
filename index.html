@@ -461,6 +461,11 @@
   .kt-card-main{min-width:0;flex:1;}
   .kt-card-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .kt-card-meta{font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .kt-tag-line{margin:1px 0 1px;}
+  .kt-tag{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;
+    letter-spacing:.03em;color:var(--c-violet);background:var(--c-violet-soft);border-radius:5px;padding:1px 6px;}
+  .kt-repair-sn{font-size:11px;color:var(--sub);}
+  .kt-repair-item .kt-tag{color:var(--c-violet);font-size:12px;}
   .kt-badge{flex-shrink:0;font-size:10px;font-weight:700;letter-spacing:.02em;padding:2px 6px;border-radius:999px;}
   .kt-badge.out{background:var(--cond-fair-bg);color:var(--cond-fair);}
   .kt-badge.issue{background:var(--cond-damaged-bg);color:var(--cond-damaged);}
@@ -4317,13 +4322,30 @@ function ktItem(name, serial, tag, ref){
 function ktSameItem(a, b){
   return !!(a && b && a.ref && b.ref && a.ref === b.ref);
 }
+// What to show for a device's asset tag and serial. The tracker's own `tag` and
+// `serial` win when the device is found there (by id), because roster rows can
+// lag behind; the roster's copy is the fallback.
+function ktShown(it){
+  const d = ktTrackerDeviceFor(it);
+  return { tag: ktCleanId(d && d.tag) || (it && it.tag) || "", serial: ktCleanId(d && d.serial) || (it && it.serial) || "" };
+}
 function ktItemMeta(it){
   if (!it) return "";
-  return [it.tag, it.serial].filter(Boolean).join(" · ") || "no tag recorded";
+  const s = ktShown(it);
+  return [s.tag, s.serial].filter(Boolean).join(" · ") || "no tag or serial recorded";
 }
 function ktItemLabel(it){
   if (!it) return "Empty";
-  return (it.name || "Item") + " · " + (it.tag || it.serial || "no tag");
+  const s = ktShown(it);
+  return (it.name || "Item") + " · " + (s.tag || s.serial || "no tag");
+}
+// The asset tag as a monospace badge, the serial below it in smaller muted
+// text. A device without a tag shows only its serial, never an empty badge.
+function ktIdHtml(it, cls){
+  const s = ktShown(it);
+  const tag = s.tag ? `<div class="kt-tag-line"><span class="kt-tag">${escapeHtml(s.tag)}</span></div>` : "";
+  const serial = s.serial ? `<div class="${cls}">${s.tag ? "SN " : ""}${escapeHtml(s.serial)}</div>` : "";
+  return tag + serial || `<div class="${cls}">no tag or serial recorded</div>`;
 }
 function ktTypeOfModel(model){
   const m = normIdentity(model);
@@ -4593,7 +4615,7 @@ function ktTrackerChanges(plan){
     const d = ktTrackerDeviceFor(item);
     if (!d){ missing.push(item); return; }
     items.push({ id: d.id, expectedKit: mac ? null : String(d.kit || "").trim(), newKit: mac ? null : newKit,
-      newStatus: newStatus || "", _tag: d.tag, _model: d.model });
+      newStatus: newStatus || "", _tag: ktCleanId(d.tag) || ktCleanId(d.serial) || ("id " + d.id), _model: d.model });
   };
   switch (plan.action){
     case "replace": add(plan.newItem, ktTrackerKit(plan.kit)); add(plan.oldItem, ""); break;
@@ -4859,7 +4881,7 @@ function ktCardHtml(item, attrs, extraClass, badges, removeBtn){
       aria-label="${escapeHtml(ktItemLabel(item))}" title="${escapeHtml(item.name + " · " + ktItemMeta(item))}">
     <span class="kt-grip" aria-hidden="true">⠿</span>
     <div class="kt-card-main"><div class="kt-card-name">${escapeHtml(item.name || "Item")}</div>
-      <div class="kt-card-meta">${escapeHtml(item.tag || item.serial || "no tag recorded")}</div></div>${badges || ""}${removeBtn || ""}</div>`;
+      ${ktIdHtml(item, "kt-card-meta")}</div>${badges || ""}${removeBtn || ""}</div>`;
 }
 
 function renderKtStatus(){
@@ -4904,7 +4926,7 @@ function renderKtRepair(){
       <div class="kt-repair-sub">Drop a kit item or a spare here to mark it broken. A Device Issue is filed for it.</div></div>
       <div class="kt-repair-sub">${broken.length} in repair</div></div>` +
     (broken.length
-      ? `<div class="kt-repair-items">${broken.map(b => `<div class="kt-repair-item"><div><b>${escapeHtml(b.name || "Item")}</b><br><span>${escapeHtml(ktItemMeta(b))}</span></div>
+      ? `<div class="kt-repair-items">${broken.map(b => `<div class="kt-repair-item"><div><b>${escapeHtml(b.name || "Item")}</b>${ktIdHtml(b, "kt-repair-sn")}</div>
           <button data-kt-restore="${escapeHtml(b.ref)}">Return to service</button></div>`).join("")}</div>`
       : "");
 }
@@ -4944,7 +4966,7 @@ function ktItemBox(v, kind){
   if (typeof v === "string")
     return `<div class="kt-ovn-box ${cls}"><div class="lbl">${lbl}</div><div class="nm">${escapeHtml(v)}</div></div>`;
   return `<div class="kt-ovn-box ${cls}"><div class="lbl">${lbl}</div><div class="nm">${escapeHtml(v.name || "Item")}</div>
-    <div class="mt">${escapeHtml(ktItemMeta(v))}</div></div>`;
+    ${ktIdHtml(v, "mt")}</div>`;
 }
 
 function renderKtSide(){
@@ -4960,7 +4982,7 @@ function renderKtSide(){
     const problem = ktPlanProblem(p);
     const hw = ktTrackerChanges(p).items;
     const hwHtml = hw.length ? `<div class="kt-hw"><div class="kt-choice-title">Hardware Tracker will be set to</div>
-      ${hw.map(c => `<div class="kt-hw-row"><b>${escapeHtml(c._tag || c.id)}</b> <span>${c.newKit === null ? "kit untouched" : "kit " + (c.expectedKit ? "\u201c" + escapeHtml(c.expectedKit) + "\u201d" : "(none)") + " → " + (c.newKit ? "\u201c" + escapeHtml(c.newKit) + "\u201d" : "(none)")}${c.newStatus ? ", status → " + escapeHtml(c.newStatus) : ""}</span></div>`).join("")}</div>` : "";
+      ${hw.map(c => `<div class="kt-hw-row"><b>${escapeHtml(c._tag)}</b> <span>${c.newKit === null ? "kit untouched" : "kit " + (c.expectedKit ? "\u201c" + escapeHtml(c.expectedKit) + "\u201d" : "(none)") + " → " + (c.newKit ? "\u201c" + escapeHtml(c.newKit) + "\u201d" : "(none)")}${c.newStatus ? ", status → " + escapeHtml(c.newStatus) : ""}</span></div>`).join("")}</div>` : "";
     const macOnly = !hw.length ? '<div class="kt-hw"><div class="kt-choice-title">Hardware Tracker</div><div class="kt-hw-row"><span>Not changed. Paired MacBooks are remembered in the kit roster only.</span></div></div>' : "";
     el.innerHTML = `${flash}<h4>${escapeHtml(ktActionTitle(p))}</h4>
       <div class="kt-sub">Check the change, give a reason, then confirm. Nothing is saved until you do.</div>
