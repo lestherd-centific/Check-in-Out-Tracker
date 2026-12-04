@@ -103,5 +103,22 @@ function main(
       " — check the header row spelling.");
   }
 
+  // Idempotent on the server: Power Automate retries the Run script action on
+  // 408/429/5xx, and the browser retries 5xx too. Either can land the same
+  // event twice. Skip a row whose id is already in the table, and skip a
+  // second check-in for a loan+device that has already been closed.
+  const body = table.getRangeBetweenHeaderAndTotal().getValues();
+  const iId = headers.indexOf("id"), iLoan = headers.indexOf("checkoutId");
+  const iType = headers.indexOf("eventType"), iDev = headers.indexOf("deviceId");
+  let outs = 0, ins = 0;
+  for (const r of body) {
+    if (String(r[iId]) === id) return;                 // same event already written
+    if (String(r[iLoan]) === checkoutId && String(r[iDev]) === String(deviceId)) {
+      if (r[iType] === "checkout") outs++;
+      else if (r[iType] === "checkin") ins++;
+    }
+  }
+  if (eventType === "checkin" && outs > 0 && ins >= outs) return; // already returned
+
   table.addRow(-1, headers.map(h => (h in byHeader) ? byHeader[h] : ""));
 }
