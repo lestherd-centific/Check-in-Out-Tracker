@@ -1,6 +1,6 @@
 # Kits tab (admin only) — data model, contracts and flow setup
 
-> **Status: proposal, built for review.** Nothing here is live. `KIT_LOAD_URL`, `KIT_SWAP_LOG_URL` and `HW_KIT_UPDATE_URL` in `index.html` are placeholders, the Kits tab calls nothing until real URLs are pasted in, and none of the tables, scripts or flows below exist yet. Everything in this document is for the workbook owner to approve before it is built. The reconciliation in section 11 has **not** been run.
+> **Status: built, not run.** The three flows exist in Power Automate and the two tables exist in the workbook, and their URLs are pasted into `index.html` on this draft branch (`KIT_LOAD_URL`, `KIT_SWAP_LOG_URL`, `HW_KIT_UPDATE_URL`). None of the flows has been run. The local preview (section 14) rewrites every flow URL to a fake one, so it and its tests never call them. `HWTracker KitUpdate` and its script, and the go-live reconciliation in section 11, have **not** been run.
 
 The Kits tab lets an **Admin** manage the five Sesame kits by drag and drop. A kit has **four required items** (8 TB SSD, Ambi-Mic, Camera, Radio Wave Transmitter) and **two paired MacBooks** that are a separate, optional row. Every change needs a reason, is written to a log, and (for the four required items) is mirrored into the Hardware Tracker's `kit` column.
 
@@ -78,6 +78,8 @@ Rules that follow from the owner's correction:
 | Sheet holding the log | `Kit Swap Log` (new sheet) |
 | Log table | `KitSwapLog`, at `A1` on `Kit Swap Log` (21 columns) |
 
+**As built:** the `Kit History Log` sheet now holds `KitRoster` (`A1:J31`, 30 rows, `Device Ref` filled). The `Kit Swap Log` sheet holds `KitSwapLog` (`A1:U2`: the header and one blank row). The previous sheet is kept as **`Kit History Log (old)`** as a backup.
+
 Two tables on two sheets so neither one can grow into the other. Create each table with **Insert → Table** (tick "My table has headers"), then **Table Design → Table Name**. Table names are case-sensitive in the scripts.
 
 Format `Asset #`, `Serial Number` and `Device Ref` (roster) and `Old/New Asset #`, `Old/New Serial Number`, `Old/New Device Ref` (log) as **Text** **before** pasting data, so Excel does not turn `00123` into `123` or an id into a number. Turn **pagination on** in every "List rows present in a table" action (section 8), or the flow silently returns only 256 rows.
@@ -99,45 +101,45 @@ Format `Asset #`, `Serial Number` and `Device Ref` (roster) and `Old/New Asset #
 
 All ten are **required**: the script throws, naming the column, if one is missing or renamed. Extra columns you add are left alone.
 
-**Starter rows** (paste under the header; 30 rows). Asset numbers are the owner's roster. `Device Ref` is blank except id 261, which is known; **fill the rest from the id table in section 11 before go-live** (the page refuses to change a slot whose `Device Ref` is blank). In the old grid the Kit 1 / Kit 2 transmitters are written `DC0BTW` / `DC0BTV`; those tags are not in the tracker, so the rows below use the tracker devices they resolve to by serial: `DC0BTU` (Kit 1) and **id 261** (Kit 2, tag `DC0API`, serial `0724A177B0064`). `DC0API` is duplicated in the tracker (ids 189 and 261): never fill a `Device Ref` by looking that tag up.
+**Starter rows** (paste under the header; 30 rows). Asset numbers are the owner's roster. `Device Ref` holds the tracker `id` from section 11a (already filled in the live table; the page refuses to change a slot whose `Device Ref` is blank). In the old grid the Kit 1 / Kit 2 transmitters are written `DC0BTW` / `DC0BTV`; those tags are not in the tracker, so the rows below use the tracker devices they resolve to by serial: `DC0BTU` (Kit 1) and **id 261** (Kit 2, tag `DC0API`, serial `0724A177B0064`). `DC0API` is duplicated in the tracker (ids 189 and 261): never fill a `Device Ref` by looking that tag up.
 
 ```csv
 Kit,Slot,Device,Serial Number,Asset #,Device Ref,Status,Updated,Updated By,Last Swap Id
-Kit 1,SSD,8 TB SSD,,DC0AQF,,Active,,,
-Kit 1,Ambi-Mic,Ambi-Mic,,DC0APE,,Active,,,
-Kit 1,Camera,Insta 360 X5,,DC0ANQ,,Active,,,
-Kit 1,Radio Wave Transmitter,Radio Wave Transmitter,,DC0BTU,,Active,,,
-Kit 1,Paired MacBook 1,MacBook,,DC0ALU,,Active,,,
-Kit 1,Paired MacBook 2,MacBook,,DC0ALQ,,Active,,,
-Kit 2,SSD,8 TB SSD,,DC0AQG,,Active,,,
-Kit 2,Ambi-Mic,Ambi-Mic,,DC0APL,,Active,,,
-Kit 2,Camera,Insta 360 X5,,DC0AKV,,Active,,,
+Kit 1,SSD,8 TB SSD,,DC0AQF,224,Active,,,
+Kit 1,Ambi-Mic,Ambi-Mic,,DC0APE,186,Active,,,
+Kit 1,Camera,Insta 360 X5,,DC0ANQ,153,Active,,,
+Kit 1,Radio Wave Transmitter,Radio Wave Transmitter,,DC0BTU,262,Active,,,
+Kit 1,Paired MacBook 1,MacBook,,DC0ALU,87,Active,,,
+Kit 1,Paired MacBook 2,MacBook,,DC0ALQ,79,Active,,,
+Kit 2,SSD,8 TB SSD,,DC0AQG,225,Active,,,
+Kit 2,Ambi-Mic,Ambi-Mic,,DC0APL,187,Active,,,
+Kit 2,Camera,Insta 360 X5,,DC0AKV,9,Active,,,
 Kit 2,Radio Wave Transmitter,Radio Wave Transmitter,0724A177B0064,DC0API,261,Active,,,
-Kit 2,Paired MacBook 1,MacBook,,DC0AK9,,Active,,,
-Kit 2,Paired MacBook 2,MacBook,,DC0AN1,,Active,,,
-Kit 3,SSD,8 TB SSD,,DC0ALJ,,Active,,,
-Kit 3,Ambi-Mic,Ambi-Mic,,DC0AL8,,Active,,,
-Kit 3,Camera,Insta 360 X5,,DC0AMA,,Active,,,
-Kit 3,Radio Wave Transmitter,Radio Wave Transmitter,,DC0AOM,,Active,,,
-Kit 3,Paired MacBook 1,MacBook,,DC0AND,,Active,,,
-Kit 3,Paired MacBook 2,MacBook,,DC0AAA,,Active,,,
-Kit 4,SSD,8 TB SSD,,DC0ANL,,Active,,,
-Kit 4,Ambi-Mic,Ambi-Mic,,DC0AM8,,Active,,,
-Kit 4,Camera,Insta 360 X5,,DC0AOE,,Active,,,
-Kit 4,Radio Wave Transmitter,Radio Wave Transmitter,,DC0APG,,Active,,,
-Kit 4,Paired MacBook 1,MacBook,,DC0ALV,,Active,,,
-Kit 4,Paired MacBook 2,MacBook,,DC0AK8,,Active,,,
-Kit 5,SSD,8 TB SSD,,DC0AM0,,Active,,,
-Kit 5,Ambi-Mic,Ambi-Mic,,DC0AK0,,Active,,,
-Kit 5,Camera,Insta 360 X5,,DC0AON,,Active,,,
-Kit 5,Radio Wave Transmitter,Radio Wave Transmitter,,DC0APN,,Active,,,
-Kit 5,Paired MacBook 1,MacBook,,DC0AMP,,Active,,,
-Kit 5,Paired MacBook 2,MacBook,,DC0AN3,,Active,,,
+Kit 2,Paired MacBook 1,MacBook,,DC0AK9,33,Active,,,
+Kit 2,Paired MacBook 2,MacBook,,DC0AN1,172,Active,,,
+Kit 3,SSD,8 TB SSD,,DC0ALJ,66,Active,,,
+Kit 3,Ambi-Mic,Ambi-Mic,,DC0AL8,101,Active,,,
+Kit 3,Camera,Insta 360 X5,,DC0AMA,105,Active,,,
+Kit 3,Radio Wave Transmitter,Radio Wave Transmitter,,DC0AOM,188,Active,,,
+Kit 3,Paired MacBook 1,MacBook,,DC0AND,140,Active,,,
+Kit 3,Paired MacBook 2,MacBook,,DC0AAA,28,Active,,,
+Kit 4,SSD,8 TB SSD,,DC0ANL,148,Active,,,
+Kit 4,Ambi-Mic,Ambi-Mic,,DC0AM8,129,Active,,,
+Kit 4,Camera,Insta 360 X5,,DC0AOE,62,Active,,,
+Kit 4,Radio Wave Transmitter,Radio Wave Transmitter,,DC0APG,190,Active,,,
+Kit 4,Paired MacBook 1,MacBook,,DC0ALV,88,Active,,,
+Kit 4,Paired MacBook 2,MacBook,,DC0AK8,34,Active,,,
+Kit 5,SSD,8 TB SSD,,DC0AM0,126,Active,,,
+Kit 5,Ambi-Mic,Ambi-Mic,,DC0AK0,16,Active,,,
+Kit 5,Camera,Insta 360 X5,,DC0AON,179,Active,,,
+Kit 5,Radio Wave Transmitter,Radio Wave Transmitter,,DC0APN,193,Active,,,
+Kit 5,Paired MacBook 1,MacBook,,DC0AMP,121,Active,,,
+Kit 5,Paired MacBook 2,MacBook,,DC0AN3,173,Active,,,
 ```
 
 This is the roster as the owner gave it: the four required items plus the two paired MacBooks per kit; the SSD is a row (`Slot = SSD`) per kit. The `Serial Number` column can stay blank for rows other than Kit 2's transmitter, or be filled from the tracker.
 
-A roster row with a blank `Device Ref` still displays, but the page shows a warning banner naming such rows and refuses any change that needs a tracker update for that device.
+If a `Device Ref` is ever blank or wrong, the row still displays, but the page shows a warning banner naming such rows and refuses any change that needs a tracker update for that device.
 
 ### 3b. `KitSwapLog` — columns, in this order (21)
 
@@ -223,7 +225,7 @@ Request: `POST`, no body. Response `200`:
 }
 ```
 
-Use **value**, not **body**, from each List rows action. Extra keys (`@odata.etag`, the checkbox columns) are ignored.
+Use **value**, not **body**, from each List rows action. Each row is exactly what the connector returns: keys are the table's **header names**, plus Excel's `@odata.etag` and `ItemInternalId`, plus the checkbox columns on log rows. The page reads only the headers it knows and ignores everything else. Values may arrive as strings or numbers (an unformatted `Device Ref` arrives as a number); the page converts every value to trimmed text. A table with no entries still comes back as **one all-empty row**: the page drops roster rows without a `Kit` and log rows without a `Swap ID`.
 
 ### 5b. `KIT_SWAP_LOG_URL` — `KitSwap - Log`
 
@@ -255,7 +257,7 @@ Use **value**, not **body**, from each List rows action. Extra keys (`@odata.eta
 | `fromKit`, `fromSlot` | `move` only |
 | `displacedTo` | `replace` → `spares`; `move` onto an occupied slot → `swap` or `spares`; otherwise `""` |
 
-Response (no body is read): `200` applied or a harmless duplicate · `409` `conflict:` or `invalid:` (not retried) · `504`/`408` **never retried** (the run may still finish; the page tells the admin to reload and check) · `429`/`5xx` retried by the existing `postJsonWithRetry`, safe because of the `id`.
+Response body is always `{ "status": "<script result>" }`: `200` applied or a harmless duplicate · `409` `conflict:` or `invalid:` (not retried) · `504`/`408` **never retried** (the run may still finish; the page tells the admin to reload and check) · `429`/`5xx` retried by the existing `postJsonWithRetry`, safe because of the `id`.
 
 ### 5c. `HW_KIT_UPDATE_URL` — `HWTracker KitUpdate`
 
@@ -280,7 +282,7 @@ Response (no body is read): `200` applied or a harmless duplicate · `409` `conf
 | `newKit` | what to write; `""` clears the cell; **`null` = leave the kit cell alone and do not check it** (paired MacBooks) |
 | `newStatus` | `""` = leave status alone; otherwise `instock`, `inuse` or `broken` |
 
-Response: `200 {"status":"applied"}` · `200 {"status":"already-applied"}` · `409 {"status":"conflict: …"}` (nothing written, **not retried**) · `504`/`408` **never retried** · `429`/`5xx` retried (safe: the script is idempotent).
+Response (always `{ "status": … }`; `500` is `{ "status": "error" }`): `200 {"status":"applied"}` · `200 {"status":"already-applied"}` · `409 {"status":"conflict: …"}` (nothing written, **not retried**) · `504`/`408` **never retried** · `429`/`5xx` retried (safe: the script is idempotent).
 
 ## 6. Office Script: KitSwap Log
 
@@ -441,7 +443,7 @@ Build it:
    }
    ```
 
-2. Trigger `…` → **Settings** → if **Concurrency control** is offered, turn it **On** and set **Degree of parallelism = 1**, so two swaps are applied one after the other. (Not every trigger type offers it; the script's duplicate and conflict checks are the real protection.)
+2. **Concurrency control stays OFF.** Power Automate refuses to enable it on a flow with synchronous Response actions, so two requests can run at the same moment. That is acceptable because the script is idempotent: a repeat of the same `id` returns `duplicate`, and the conflict check refuses a change made against a stale roster. (It is not a lock; section 6.)
 3. **+ New step → Excel Online (Business) → Run script.** Rename it **`Apply`**. Location, Document Library: where the workbook is. File: `Daily_Technical_Issue_Tracker.xlsx`. Script: **`KitSwap Log`**. The 18 script parameters then appear; set each to the trigger field of the **same name** (dynamic content from the trigger, or the expression `triggerBody()?['<name>']`):
 
    | Run script parameter | Value |
@@ -465,7 +467,7 @@ Build it:
    | `ScriptParameters/displacedTo` | `triggerBody()?['displacedTo']` |
    | `ScriptParameters/reason` | `triggerBody()?['reason']` |
 
-4. **+ New step → Control → Condition.** Rename `Refused?`. Choose **Edit in advanced mode** and enter:
+4. **+ New step → Control → Condition.** Rename it **`IsRefused`** (Power Automate does not allow `?` in action names). Choose **Edit in advanced mode** and enter:
 
    ```
    @or(startsWith(string(outputs('Apply')?['body']?['result']), 'conflict'), startsWith(string(outputs('Apply')?['body']?['result']), 'invalid'))
@@ -500,14 +502,14 @@ The Device Issue for a broken item is **not** filed by this flow; the page files
    }
    ```
 
-2. Trigger `…` → **Settings** → **Concurrency control: On**, **Degree of parallelism = 1**, if offered.
+2. **Concurrency control stays OFF** (Power Automate refuses it with synchronous Response actions). The script is idempotent and all-or-nothing, so concurrent or repeated batches are safe: a repeat is `already-applied`, a stale one is a `conflict`.
 3. **Excel Online (Business) → Run script.** Rename **`Apply`**. Location, Document Library: where the **Hardware Tracker's** workbook is. File: `Hardware Tracker Data.xlsx`. Script: **`HWTracker KitUpdate`**. Mapping:
 
    | Run script parameter | Value |
    |---|---|
    | `ScriptParameters/itemsJson` | `string(triggerBody()?['items'])` (use the **Expression** tab) |
 
-4. **Condition**, rename `Refused?`, advanced mode:
+4. **Condition**, rename it **`IsRefused`**, advanced mode:
 
    ```
    @startsWith(string(outputs('Apply')?['body']?['result']), 'conflict')
@@ -522,7 +524,7 @@ Contract (request, the `null` rules, responses): section 5c. Nothing else in the
 
 ## 10. Wiring it into `index.html`, and the save sequence
 
-Three constants near the other flow URLs:
+The three constants near the other flow URLs hold the built flows' URLs on this draft branch (shown here as placeholders; do not paste the real ones into issues or chat):
 
 ```js
 const KIT_LOAD_URL      = "PASTE_YOUR_KITSWAP_LOAD_FLOW_URL_HERE";
@@ -530,15 +532,15 @@ const KIT_SWAP_LOG_URL  = "PASTE_YOUR_KITSWAP_LOG_FLOW_URL_HERE";
 const HW_KIT_UPDATE_URL = "PASTE_YOUR_HWTRACKER_KITUPDATE_FLOW_URL_HERE";
 ```
 
-Until all three are replaced the Kits tab shows a banner saying which are missing and makes no request. Test against **copies** of both workbooks first.
+If a constant is ever set back to a `PASTE_YOUR…` placeholder the Kits tab shows a banner saying which is missing and makes no request. Before the first live save, test the flows against **copies** of both workbooks.
 
 **What Confirm does, in order:**
 
-1. **Tracker first** (skipped when the action touches no tracker field, for example a MacBook swap): `POST HW_KIT_UPDATE_URL`. A `409` stops here: "Nothing was saved", reload. A `504`/`408` stops here too and is **not retried**.
+1. **Tracker first** (skipped when the action touches no tracker field, for example a MacBook swap): `POST HW_KIT_UPDATE_URL`. The page goes by the HTTP status (`200` ok, `409` refused, `500` retried because the script is idempotent) and also treats a `200` whose `status` starts with `conflict` or `invalid` as refused. A `409` stops here: "Nothing was saved", reload. A `504`/`408` stops here too and is **not retried**.
 2. **Then the roster and log**: `POST KIT_SWAP_LOG_URL`, same `id` on every attempt.
 3. **For `broken` only**, file the Device Issue (section 12). A failure here does not undo the change and is reported separately.
 
-If step 2 fails after step 1 succeeded, the panel says the Hardware Tracker **was** updated and the button becomes **Retry saving log**; the retry sends the log again with the same `id` and does **not** resend the tracker batch. (Even if it did, the batch is idempotent.)
+If step 2 comes back `409` after step 1 succeeded, the roster no longer matches what the admin was looking at: the panel says so and offers **Reload** instead of a pointless retry. If step 2 fails any other way after step 1 succeeded, the panel says the Hardware Tracker **was** updated and the button becomes **Retry saving log**; the retry sends the log again with the same `id` and does **not** resend the tracker batch. (Even if it did, the batch is idempotent.)
 
 The tracker and the log are two separate systems, so they cannot be made atomic. The order is chosen so that the failure that can occur is the harmless one: a correct tracker with a log row still to write, which the retry repairs. The reverse (log written, tracker not) cannot happen.
 
@@ -546,80 +548,80 @@ The tracker and the log are two separate systems, so they cannot be made atomic.
 
 The N:Q roster is the source of truth. Before the Kits tab is used, make the tracker's `kit` column agree with it for the **four required slots**. Run this **once**, through the **`HWTracker KitUpdate`** flow, **by `id`**, never by tag, and never by editing the tracker by hand or through its Save. **It has not been run.**
 
-### 11a. The id table (fill this in first)
+### 11a. The id table
 
-I could not read `Hardware Tracker Data.xlsx` from here, so the `id` column is a **placeholder for you to fill in** from the `Devices` table (`id` is the first column; look each device up by `tag`). The same values go into the roster's `Device Ref` column (section 3a). **Every cell marked `FILL` must be replaced before go-live.**
+The ids below come from the `Devices` table of `Hardware Tracker Data.xlsx` (read by the owner) and are the same values as the roster's `Device Ref` column (section 3a). **`DC0API` is duplicated in the tracker: this table uses id 261 (serial `0724A177B0064`); id 189 has the same tag and must never be touched.** `DC0BTU` is id **262** and is already in `Sesame Kit 1`; id **261** is already in `Sesame Kit 2`.
 
 | Tag | Roster slot | Model (`Devices.model`) | Tracker `id` | Note |
 |---|---|---|---|---|
-| DC0AQF | Kit 1 · SSD | 8 TB SSD | **FILL** | |
-| DC0APE | Kit 1 · Ambi-Mic | Ambi-Mic | **FILL** | go-live: set |
-| DC0ANQ | Kit 1 · Camera | Insta 360 X5 | **FILL** | |
-| DC0BTU | Kit 1 · Radio Wave Transmitter | Radio Wave Transmitter | **FILL** | go-live: set. The old grid calls it `DC0BTW`, which is not in the tracker; resolved by serial |
-| DC0ALU | Kit 1 · Paired MacBook 1 | MacBook | **FILL** | roster only |
-| DC0ALQ | Kit 1 · Paired MacBook 2 | MacBook | **FILL** | roster only |
-| DC0AQG | Kit 2 · SSD | 8 TB SSD | **FILL** | |
-| DC0APL | Kit 2 · Ambi-Mic | Ambi-Mic | **FILL** | |
-| DC0AKV | Kit 2 · Camera | Insta 360 X5 | **FILL** | |
-| DC0API | Kit 2 · Radio Wave Transmitter | Radio Wave Transmitter | **261** | **Use id 261 (serial `0724A177B0064`).** `DC0API` is duplicated in the tracker: id 189 has the same tag. **Never look this one up by tag, and never touch 189.** The old grid calls it `DC0BTV`. go-live: set |
-| DC0AK9 | Kit 2 · Paired MacBook 1 | MacBook | **FILL** | roster only |
-| DC0AN1 | Kit 2 · Paired MacBook 2 | MacBook | **FILL** | roster only |
-| DC0ALJ | Kit 3 · SSD | 8 TB SSD | **FILL** | |
-| DC0AL8 | Kit 3 · Ambi-Mic | Ambi-Mic | **FILL** | go-live: set |
-| DC0AMA | Kit 3 · Camera | Insta 360 X5 | **FILL** | |
-| DC0AOM | Kit 3 · Radio Wave Transmitter | Radio Wave Transmitter | **FILL** | |
-| DC0AND | Kit 3 · Paired MacBook 1 | MacBook | **FILL** | roster only |
-| DC0AAA | Kit 3 · Paired MacBook 2 | MacBook | **FILL** | roster only |
-| DC0ANL | Kit 4 · SSD | 8 TB SSD | **FILL** | |
-| DC0AM8 | Kit 4 · Ambi-Mic | Ambi-Mic | **FILL** | |
-| DC0AOE | Kit 4 · Camera | Insta 360 X5 | **FILL** | |
-| DC0APG | Kit 4 · Radio Wave Transmitter | Radio Wave Transmitter | **FILL** | go-live: set |
-| DC0ALV | Kit 4 · Paired MacBook 1 | MacBook | **FILL** | roster only |
-| DC0AK8 | Kit 4 · Paired MacBook 2 | MacBook | **FILL** | roster only |
-| DC0AM0 | Kit 5 · SSD | 8 TB SSD | **FILL** | |
-| DC0AK0 | Kit 5 · Ambi-Mic | Ambi-Mic | **FILL** | |
-| DC0AON | Kit 5 · Camera | Insta 360 X5 | **FILL** | go-live: set |
-| DC0APN | Kit 5 · Radio Wave Transmitter | Radio Wave Transmitter | **FILL** | |
-| DC0AMP | Kit 5 · Paired MacBook 1 | MacBook | **FILL** | roster only |
-| DC0AN3 | Kit 5 · Paired MacBook 2 | MacBook | **FILL** | roster only |
-| DC0APJ | (not in the roster) | Ambi-Mic | **FILL** | go-live: clear (was Kit 1's mic) |
-| DC0AAH | (not in the roster) | Ambi-Mic | **FILL** | go-live: clear (was Kit 3's mic) |
-| DC0APC | (not in the roster) | Radio Wave Transmitter | **FILL** | go-live: clear (was Kit 4's transmitter) |
-| DC0ANF | (not in the roster) | Insta 360 X5 | **FILL** | go-live: clear (was Kit 5's camera) |
+| DC0AQF | Kit 1 · SSD | 8 TB SSD | 224 |  |
+| DC0APE | Kit 1 · Ambi-Mic | Ambi-Mic | 186 | go-live: set |
+| DC0ANQ | Kit 1 · Camera | Insta 360 X5 | 153 |  |
+| DC0BTU | Kit 1 · Radio Wave Transmitter | Radio Wave Transmitter | 262 | go-live: already `Sesame Kit 1` (no-op). The old grid calls it `DC0BTW`, which is not in the tracker; resolved by serial |
+| DC0ALU | Kit 1 · Paired MacBook 1 | MacBook | 87 | roster only |
+| DC0ALQ | Kit 1 · Paired MacBook 2 | MacBook | 79 | roster only |
+| DC0AQG | Kit 2 · SSD | 8 TB SSD | 225 |  |
+| DC0APL | Kit 2 · Ambi-Mic | Ambi-Mic | 187 |  |
+| DC0AKV | Kit 2 · Camera | Insta 360 X5 | 9 |  |
+| DC0API | Kit 2 · Radio Wave Transmitter | Radio Wave Transmitter | 261 | **Use id 261 (serial `0724A177B0064`).** `DC0API` is duplicated in the tracker: id 189 has the same tag. **Never look this one up by tag, and never touch 189.** The old grid calls it `DC0BTV`. go-live: already `Sesame Kit 2` (no-op) |
+| DC0AK9 | Kit 2 · Paired MacBook 1 | MacBook | 33 | roster only |
+| DC0AN1 | Kit 2 · Paired MacBook 2 | MacBook | 172 | roster only |
+| DC0ALJ | Kit 3 · SSD | 8 TB SSD | 66 |  |
+| DC0AL8 | Kit 3 · Ambi-Mic | Ambi-Mic | 101 | go-live: set |
+| DC0AMA | Kit 3 · Camera | Insta 360 X5 | 105 |  |
+| DC0AOM | Kit 3 · Radio Wave Transmitter | Radio Wave Transmitter | 188 |  |
+| DC0AND | Kit 3 · Paired MacBook 1 | MacBook | 140 | roster only |
+| DC0AAA | Kit 3 · Paired MacBook 2 | MacBook | 28 | roster only |
+| DC0ANL | Kit 4 · SSD | 8 TB SSD | 148 |  |
+| DC0AM8 | Kit 4 · Ambi-Mic | Ambi-Mic | 129 |  |
+| DC0AOE | Kit 4 · Camera | Insta 360 X5 | 62 |  |
+| DC0APG | Kit 4 · Radio Wave Transmitter | Radio Wave Transmitter | 190 | go-live: set |
+| DC0ALV | Kit 4 · Paired MacBook 1 | MacBook | 88 | roster only |
+| DC0AK8 | Kit 4 · Paired MacBook 2 | MacBook | 34 | roster only |
+| DC0AM0 | Kit 5 · SSD | 8 TB SSD | 126 |  |
+| DC0AK0 | Kit 5 · Ambi-Mic | Ambi-Mic | 16 |  |
+| DC0AON | Kit 5 · Camera | Insta 360 X5 | 179 | go-live: set |
+| DC0APN | Kit 5 · Radio Wave Transmitter | Radio Wave Transmitter | 193 |  |
+| DC0AMP | Kit 5 · Paired MacBook 1 | MacBook | 121 | roster only |
+| DC0AN3 | Kit 5 · Paired MacBook 2 | MacBook | 173 | roster only |
+| DC0APJ | (not in the roster) | Ambi-Mic | 183 | go-live: clear (was Kit 1's mic) |
+| DC0AAH | (not in the roster) | Ambi-Mic | 131 | go-live: clear (was Kit 3's mic) |
+| DC0APC | (not in the roster) | Radio Wave Transmitter | 191 | go-live: clear (was Kit 4's transmitter) |
+| DC0ANF | (not in the roster) | Insta 360 X5 | 81 | go-live: clear (was Kit 5's camera) |
 
 ### 11b. The batch
 
-Ten items, all required-slot devices; **no MacBook is touched**, and the SSDs already agree with the tracker's `kit` column.
+Ten items, all required-slot devices; **no MacBook is touched**, and the SSDs already agree with the tracker's `kit` column. Items 9 and 10 (`DC0BTU` id 262 and id 261) are **already** in `Sesame Kit 1` / `Sesame Kit 2`, so their `expectedKit` is their current value and they come back as no-ops.
 
-| # | Device | Set `kit` to | `expectedKit` (what the tracker has today) |
-|---|---|---|---|
-| 1 | DC0APE | `Sesame Kit 1` | `""` |
-| 2 | DC0APJ | `""` | `Sesame Kit 1` |
-| 3 | DC0AL8 | `Sesame Kit 3` | `""` |
-| 4 | DC0AAH | `""` | `Sesame Kit 3` |
-| 5 | DC0APG | `Sesame Kit 4` | `""` |
-| 6 | DC0APC | `""` | `Sesame Kit 4` |
-| 7 | DC0AON | `Sesame Kit 5` | `""` |
-| 8 | DC0ANF | `""` | `Sesame Kit 5` |
-| 9 | DC0BTU (Kit 1 transmitter) | `Sesame Kit 1` | `""` |
-| 10 | **id 261** (Kit 2 transmitter, tag `DC0API`) | `Sesame Kit 2` | `""` |
+| # | Device | id | Set `kit` to | `expectedKit` (what the tracker has today) |
+|---|---|---|---|---|
+| 1 | DC0APE | 186 | `Sesame Kit 1` | `""` |
+| 2 | DC0APJ | 183 | `""` | `Sesame Kit 1` |
+| 3 | DC0AL8 | 101 | `Sesame Kit 3` | `""` |
+| 4 | DC0AAH | 131 | `""` | `Sesame Kit 3` |
+| 5 | DC0APG | 190 | `Sesame Kit 4` | `""` |
+| 6 | DC0APC | 191 | `""` | `Sesame Kit 4` |
+| 7 | DC0AON | 179 | `Sesame Kit 5` | `""` |
+| 8 | DC0ANF | 81 | `""` | `Sesame Kit 5` |
+| 9 | DC0BTU (Kit 1 transmitter) | 262 | `Sesame Kit 1` | `Sesame Kit 1` |
+| 10 | tag `DC0API` (Kit 2 transmitter) | **261** | `Sesame Kit 2` | `Sesame Kit 2` |
 
-As the request body (replace each `<id of …>` with the id from 11a; **item 10 is already filled in**):
+As the request body:
 
 ```json
 {
   "batchId": "go-live-reconciliation-1",
   "items": [
-    { "id": "<id of DC0APE>", "expectedKit": "",             "newKit": "Sesame Kit 1", "newStatus": "" },
-    { "id": "<id of DC0APJ>", "expectedKit": "Sesame Kit 1", "newKit": "",             "newStatus": "" },
-    { "id": "<id of DC0AL8>", "expectedKit": "",             "newKit": "Sesame Kit 3", "newStatus": "" },
-    { "id": "<id of DC0AAH>", "expectedKit": "Sesame Kit 3", "newKit": "",             "newStatus": "" },
-    { "id": "<id of DC0APG>", "expectedKit": "",             "newKit": "Sesame Kit 4", "newStatus": "" },
-    { "id": "<id of DC0APC>", "expectedKit": "Sesame Kit 4", "newKit": "",             "newStatus": "" },
-    { "id": "<id of DC0AON>", "expectedKit": "",             "newKit": "Sesame Kit 5", "newStatus": "" },
-    { "id": "<id of DC0ANF>", "expectedKit": "Sesame Kit 5", "newKit": "",             "newStatus": "" },
-    { "id": "<id of DC0BTU>", "expectedKit": "",             "newKit": "Sesame Kit 1", "newStatus": "" },
-    { "id": "261",            "expectedKit": "",             "newKit": "Sesame Kit 2", "newStatus": "" }
+    { "id": "186", "expectedKit": "",             "newKit": "Sesame Kit 1", "newStatus": "" },
+    { "id": "183", "expectedKit": "Sesame Kit 1", "newKit": "",             "newStatus": "" },
+    { "id": "101", "expectedKit": "",             "newKit": "Sesame Kit 3", "newStatus": "" },
+    { "id": "131", "expectedKit": "Sesame Kit 3", "newKit": "",             "newStatus": "" },
+    { "id": "190", "expectedKit": "",             "newKit": "Sesame Kit 4", "newStatus": "" },
+    { "id": "191", "expectedKit": "Sesame Kit 4", "newKit": "",             "newStatus": "" },
+    { "id": "179", "expectedKit": "",             "newKit": "Sesame Kit 5", "newStatus": "" },
+    { "id": "81",  "expectedKit": "Sesame Kit 5", "newKit": "",             "newStatus": "" },
+    { "id": "262", "expectedKit": "Sesame Kit 1", "newKit": "Sesame Kit 1", "newStatus": "" },
+    { "id": "261", "expectedKit": "Sesame Kit 2", "newKit": "Sesame Kit 2", "newStatus": "" }
   ]
 }
 ```
@@ -627,10 +629,10 @@ As the request body (replace each `<id of …>` with the id from 11a; **item 10 
 Procedure:
 
 1. Build and test `HWTracker KitUpdate` against a **copy** of `Hardware Tracker Data.xlsx` first.
-2. Fill in the ids (11a) and check each against the `tag` **and** the model.
-3. `POST` the batch to the flow's URL (for example `Invoke-RestMethod -Method Post -ContentType application/json -Uri '<flow URL>' -Body (Get-Content batch.json -Raw)`; keep the URL out of shell history and chat). One batch, one call.
-4. A **`409 conflict`** means the tracker is not how this table assumes (say a device already carries another kit, or an id is wrong). **Nothing was written.** Fix the surprise (or the `expectedKit` for that item), then resend.
-5. **Safe to resend.** If the batch already landed, the answer is `already-applied` and nothing changes. An item whose kit is already the target counts as done, so if the tracker already has `DC0BTU` in Kit 1, that item is simply skipped.
+2. Check each id against the `tag` **and** the model in the tracker (11a), just before sending.
+3. `POST` the batch to the `HWTracker KitUpdate` flow's URL (not done from this repo or its tests) (for example `Invoke-RestMethod -Method Post -ContentType application/json -Uri '<flow URL>' -Body (Get-Content batch.json -Raw)`; keep the URL out of shell history and chat). One batch, one call.
+4. A **`409 conflict`** means the tracker is not how this table assumes (say a device already carries another kit). **Nothing was written.** Fix the surprise (or the `expectedKit` for that item), then resend.
+5. **Safe to resend.** If the batch already landed, the answer is `already-applied` and nothing changes. An item whose kit is already the target counts as done, which is why items 9 and 10 are no-ops.
 6. Check the Kits tab afterwards: the four displaced devices (DC0APJ, DC0AAH, DC0APC, DC0ANF) are now ordinary lab spares, and no roster row shows a missing-`Device Ref` warning.
 
 The preview exercises this exact batch (with made-up ids) using `?prereconcile=1` (section 14).
@@ -668,6 +670,7 @@ node preview/serve.js           # http://localhost:8099/             signed in a
                                 # ?hwupdate=504|409|500              make the tracker update fail
                                 # ?issuelog=500                      make the Device Issue call fail
                                 # ?prereconcile=1                    tracker as it is BEFORE section 11
+                                # ?numrefs=1                        Device Ref arrives as a number, as an unformatted column would
                                 # ?kitload=500                       make the roster load fail (the Check Out hint just disappears)
                                 # ?nomacout=1                        empty checkout log (shows the Check Out hint)
 ```

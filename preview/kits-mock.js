@@ -171,6 +171,34 @@
     return { status: "applied" };
   }
 
+  // What the real flows return: { status: "<script result>" } with 200, 409
+  // (conflict: / invalid:) or 500. Load returns the connector's rows: header
+  // names as keys, plus Excel's '@odata.etag' and 'ItemInternalId', and a table
+  // with nothing in it comes back as one all-empty row. ?numrefs=1 makes Device
+  // Ref arrive as a number, as it would if the column were not formatted as text.
+  const NUMREFS = params.get("numrefs") === "1";
+  const LOG_KEYS = ["Swap ID", "Date/Time", "Admin", "Action", "Kit", "Slot", "Old Device", "Old Serial Number", "Old Asset #",
+    "Old Device Ref", "New Device", "New Serial Number", "New Asset #", "New Device Ref", "From Kit", "From Slot", "Displaced To", "Reason"];
+  const decorate = (rows, refKeys) => rows.map((r, i) => {
+    const o = Object.assign({}, r);
+    refKeys.forEach(k => { if (NUMREFS && /^\d+$/.test(String(o[k]))) o[k] = Number(o[k]); });
+    o["@odata.etag"] = "\"mock-etag-" + i + "\"";
+    o["ItemInternalId"] = "mock-internal-" + i;
+    return o;
+  });
+  function loadBody(){
+    const blank = {}; LOG_KEYS.forEach(k => { blank[k] = ""; });
+    blank["HW Check In/Out"] = ""; blank["Current Kits"] = "";
+    const log = decorate(logRows, ["Old Device Ref", "New Device Ref"]);
+    log.forEach(r => { r["HW Check In/Out"] = false; r["Current Kits"] = false; });
+    return { roster: decorate(rosterRows, ["Device Ref"]), log: log.concat([decorate([blank], [])[0]]) };
+  }
+  function replyStatus(out){
+    const refused = out.status === "conflict";
+    const text = refused ? "conflict: " + (out.detail || "") : out.status;
+    return json({ status: text }, refused ? 409 : 200);
+  }
+
   window.__mock = { devices: devices, rosterRows: rosterRows, logRows: logRows, issues: issues };
 
   window.fetch = async function(url, opts){
@@ -192,18 +220,18 @@
           "Device Ref": body.deviceRef, "Partner": body.partner });
         return new Response("", { status: 200 });
       }
-      case "KIT_LOAD_URL": if (failMode.kitload) return new Response("", { status: Number(failMode.kitload) }); window.__kitLoads = (window.__kitLoads || 0) + 1; return json({ roster: rosterRows, log: logRows });
+      case "KIT_LOAD_URL": if (failMode.kitload) return new Response("", { status: Number(failMode.kitload) }); window.__kitLoads = (window.__kitLoads || 0) + 1; return json(loadBody());
       case "HW_KIT_UPDATE_URL": {
         window.__hwPosts.push(body);
         if (failMode.hwupdate) return new Response("", { status: Number(failMode.hwupdate) });
         const out = applyHwUpdate(body);
-        return json({ status: out.status, detail: out.detail || "" }, out.status === "conflict" ? 409 : 200);
+        return replyStatus(out);
       }
       case "KIT_SWAP_LOG_URL": {
         window.__kitPosts.push(body);
         if (failMode.kitlog) return new Response("", { status: Number(failMode.kitlog) });
         const out = applyKitLog(body);
-        return json({ status: out.status }, out.status === "conflict" ? 409 : 200);
+        return replyStatus(out);
       }
       default:
         window.__otherPosts.push({ name: name, body: body });
