@@ -14,8 +14,9 @@
 //      without touching anything.
 //   2. Checks the roster still looks the way the admin saw it. Every slot the
 //      action will change is compared with what the browser expected to be
-//      there; if somebody else changed it in the meantime the result is
-//      "conflict: ..." and nothing is written.
+//      there, BY DEVICE REF (the Hardware Tracker `id`), never by asset tag:
+//      tags are not unique in the tracker. If somebody else changed the slot in
+//      the meantime the result is "conflict: ..." and nothing is written.
 //   3. Updates the affected KitRoster rows, then appends one row to KitSwapLog.
 //
 // The return value is a plain string the flow turns into an HTTP status:
@@ -35,9 +36,15 @@
 //     header fails on the first write instead of quietly emptying a field.
 //
 // Format the Asset #, Serial Number and Device Ref columns as Text so a value
-// such as 00123 is not turned into the number 123.
+// such as 00123 is not turned into the number 123. Device Ref is compared as
+// trimmed text, so 261 and "261 " are the same device.
 //
 // Every parameter is a plain string, "" when it doesn't apply, never omitted.
+//
+// KitRoster has six rows per kit: the four required items (SSD, Ambi-Mic,
+// Camera, Radio Wave Transmitter) and two "Paired MacBook" slots. The
+// Hardware Tracker's `kit` field is NOT written from here at all: that is the
+// separate 'HWTracker KitUpdate' flow, called by the page before this one.
 //
 // What each action writes to KitRoster (kit/slot = the TARGET slot):
 //   replace  spare -> occupied slot   slot <- new item
@@ -46,6 +53,7 @@
 //              slot <- new item (the moved item)
 //              displacedTo "swap":    fromKit/fromSlot <- old item (the displaced one)
 //              displacedTo "spares"|"": fromKit/fromSlot is emptied
+//   remove   kit item -> spares        slot is emptied (the device is NOT broken)
 //   broken   kit item -> Repair        slot is emptied   (kit "" = a spare: no roster change)
 //   restore  Repair -> spares          no roster change
 // "Old" is what was in the target slot (or the broken item); "New" is what goes in.
@@ -60,14 +68,14 @@ const LOG_NEEDS = ["Swap ID", "Date/Time", "Admin", "Action", "Kit", "Slot",
   "New Device", "New Serial Number", "New Asset #", "New Device Ref",
   "From Kit", "From Slot", "Displaced To", "Reason"];
 
-const ACTIONS = ["replace", "fill", "move", "broken", "restore"];
+const ACTIONS = ["replace", "fill", "move", "remove", "broken", "restore"];
 
 function main(
   workbook: ExcelScript.Workbook,
   id: string,
   ts: string,            // Pacific, e.g. "9/23/2026, 2:41:07 PM PDT"
   admin: string,
-  action: string,        // "replace" | "fill" | "move" | "broken" | "restore"
+  action: string,        // "replace" | "fill" | "move" | "remove" | "broken" | "restore"
   kit: string,           // target kit, "" for a spare marked broken / a restore
   slot: string,
   oldDevice: string,
@@ -112,7 +120,6 @@ function main(
   const rosterVals = rosterBody.getValues();
   const col = (h: string) => rosterHeaders.indexOf(h);
   const norm = (v: string) => String(v).trim().toLowerCase();
-  const ident = (tag: string, serial: string) => norm(tag) !== "" ? norm(tag) : norm(serial);
 
   const rowOf = (k: string, s: string): number => {
     for (let i = 0; i < rosterVals.length; i++) {
@@ -120,27 +127,26 @@ function main(
     }
     return -1;
   };
-  const currentIdent = (i: number): string =>
-    norm(String(rosterVals[i][col("Status")])) === "empty" ? ""
-      : ident(String(rosterVals[i][col("Asset #")]), String(rosterVals[i][col("Serial Number")]));
-  const expect = (k: string, s: string, tag: string, serial: string): string => {
+  const currentRef = (i: number): string =>
+    norm(String(rosterVals[i][col("Status")])) === "empty" ? "" : norm(String(rosterVals[i][col("Device Ref")]));
+  const expect = (k: string, s: string, ref: string): string => {
     const i = rowOf(k, s);
     if (i < 0) return "conflict: no roster row for " + k + " / " + s;
-    const want = ident(tag, serial);
-    const have = currentIdent(i);
-    return want === have ? "" : "conflict: " + k + " / " + s + " changed (expected '" + want + "', found '" + have + "')";
+    const want = norm(ref);
+    const have = currentRef(i);
+    return want === have ? "" : "conflict: " + k + " / " + s + " changed (expected device '" + want + "', found '" + have + "')";
   };
 
   let problem = "";
-  if (action === "replace" || action === "fill" || action === "move") problem = expect(kit, slot, oldTag, oldSerial);
-  if (problem === "" && action === "move") problem = expect(fromKit, fromSlot, newTag, newSerial);
-  if (problem === "" && action === "broken" && kit !== "") problem = expect(kit, slot, oldTag, oldSerial);
+  if (action === "replace" || action === "fill" || action === "move") problem = expect(kit, slot, oldRef);
+  if (problem === "" && action === "move") problem = expect(fromKit, fromSlot, newRef);
+  if ((action === "broken" || action === "remove") && kit !== "" && problem === "") problem = expect(kit, slot, oldRef);
   if (problem !== "") return problem;
 
   // 3a. Roster.
   const setSlot = (k: string, s: string, device: string, serial: string, tag: string, ref: string) => {
     const i = rowOf(k, s);
-    const empty = device.trim() === "" && serial.trim() === "" && tag.trim() === "";
+    const empty = device.trim() === "" && serial.trim() === "" && tag.trim() === "" && ref.trim() === "";
     const put = (h: string, v: string) => rosterBody.getCell(i, col(h)).setValue(v);
     put("Device", device);
     put("Serial Number", serial);
@@ -158,7 +164,7 @@ function main(
     setSlot(kit, slot, newDevice, newSerial, newTag, newRef);
     if (displacedTo === "swap") setSlot(fromKit, fromSlot, oldDevice, oldSerial, oldTag, oldRef);
     else setSlot(fromKit, fromSlot, "", "", "", "");
-  } else if (action === "broken" && kit !== "") {
+  } else if ((action === "broken" || action === "remove") && kit !== "") {
     setSlot(kit, slot, "", "", "", "");
   }
 

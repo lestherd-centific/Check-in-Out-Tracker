@@ -14,7 +14,7 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const PORT = Number(process.env.PORT || 8099);
-const URL_CONSTANTS = ["MAIN_TRACKER_LOAD_URL", "LOAD_URL", "LOG_EVENT_URL", "ISSUES_LOAD_URL", "ISSUES_LOG_URL", "KIT_LOAD_URL", "KIT_SWAP_LOG_URL"];
+const URL_CONSTANTS = ["MAIN_TRACKER_LOAD_URL", "LOAD_URL", "LOG_EVENT_URL", "ISSUES_LOAD_URL", "ISSUES_LOG_URL", "KIT_LOAD_URL", "KIT_SWAP_LOG_URL", "HW_KIT_UPDATE_URL"];
 
 function page(){
   let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");

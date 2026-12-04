@@ -120,6 +120,7 @@
   .req-row.none .req-label{color:var(--cond-fair,#d97706);}
   .req-label{white-space:nowrap;}
   .req-note{font-size:11.5px;color:var(--sub);white-space:nowrap;}
+  .req-hint{font-size:11.5px;color:var(--sub);margin:-2px 0 8px;font-style:italic;}
 
   /* Narrow screens only: the right pane is below the fold while you pick, so
      the summary follows you down the page. */
@@ -435,6 +436,19 @@
   .kt-group-head{font-size:12px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;margin-bottom:6px;}
   .kt-group-head span{color:var(--sub);font-weight:600;}
   .kt-none{font-size:12px;color:var(--sub);padding:6px 2px;}
+  .kt-spares-drop{position:relative;border:1.5px dashed var(--border);border-radius:10px;padding:8px;margin-bottom:8px;
+    font-size:11.5px;color:var(--sub);text-align:center;background:var(--hover-bg);transition:background .12s ease,border-color .12s ease,opacity .12s ease;}
+  .kt-spares-drop.valid{border:2px dashed var(--cond-good);background:var(--cond-good-bg);color:#14532d;font-weight:600;}
+  .kt-spares-drop.valid.hover{background:#cdeeda;}
+  .kt-spares-drop.invalid{opacity:.45;}
+  .kt-spares-drop.invalid.hover, .kt-spares-drop.invalid.flash{opacity:1;border:2px dashed var(--cond-damaged);background:var(--cond-damaged-bg);color:#8c1d1d;}
+  .kt-x{flex-shrink:0;padding:0;width:22px;height:22px;line-height:1;border-radius:50%;border:1px solid var(--border);
+    background:var(--panel);color:var(--sub);font-size:11px;cursor:pointer;}
+  .kt-x:hover:not(:disabled){background:var(--cond-damaged-bg);color:var(--cond-damaged);border-color:var(--cond-damaged);filter:none;}
+  .kt-spares-drop.invalid.hover::after, .kt-spares-drop.invalid.flash::after{content:attr(data-hint);display:block;font-weight:700;margin-top:2px;}
+  .kt-hw{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--hover-bg);}
+  .kt-hw-row{font-size:11.5px;line-height:1.5;overflow-wrap:anywhere;}
+  .kt-hw-row span{color:var(--sub);}
 
   .kt-card{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:10px;background:var(--panel);
     padding:8px 10px;margin-bottom:6px;cursor:grab;user-select:none;-webkit-user-select:none;
@@ -473,6 +487,9 @@
   .kt-kit-count.gap{background:var(--cond-fair-bg);color:var(--cond-fair);}
   .kt-slot{position:relative;display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:6px;
     border:2px solid transparent;border-radius:12px;padding:4px 6px;margin-bottom:3px;transition:background .12s ease,border-color .12s ease,opacity .12s ease;}
+  .kt-paired{margin-top:8px;padding-top:6px;border-top:1px dashed var(--border);}
+  .kt-paired-head{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;letter-spacing:.05em;
+    text-transform:uppercase;color:var(--sub);margin:0 4px 4px;}
   .kt-slot-label{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sub);line-height:1.25;}
   .kt-slot .kt-card{margin-bottom:0;}
   .kt-empty{border:1.5px dashed var(--border);border-radius:10px;padding:9px 8px;font-size:12px;color:var(--sub);text-align:center;background:var(--hover-bg);}
@@ -567,7 +584,8 @@
     <div id="kt-banner"></div>
     <div class="kt-layout">
       <aside class="kt-pane kt-palette" aria-label="Spare items">
-        <div class="kt-pane-title"><span>Spares</span><span id="kt-spare-count"></span></div>
+        <div class="kt-pane-title"><span>Spares · LV Lab</span><span id="kt-spare-count"></span></div>
+        <div class="kt-spares-drop" id="kt-spares-drop" data-kt-target="spares">Drop a kit item here to remove it from its kit</div>
         <input type="text" id="kt-search" placeholder="Search tag, model, serial…">
         <div id="kt-spares"></div>
       </aside>
@@ -890,6 +908,10 @@ const ISSUES_LOG_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environ
 // constants above (the "PASTE_YOUR" prefix is what the loaders test for).
 const KIT_LOAD_URL = "PASTE_YOUR_KITSWAP_LOAD_FLOW_URL_HERE";
 const KIT_SWAP_LOG_URL = "PASTE_YOUR_KITSWAP_LOG_FLOW_URL_HERE";
+// 'HWTracker KitUpdate' — a NEW flow that writes only Devices.kit (and status)
+// in the Hardware Tracker's workbook, by device id, refusing the whole batch if
+// any kit changed underneath. Never the tracker's full-table Save flow.
+const HW_KIT_UPDATE_URL = "PASTE_YOUR_HWTRACKER_KITUPDATE_FLOW_URL_HERE";
 
 // What a session needs, per project. A project with no entry here shows no
 // checklist at all, so new projects can be added one at a time.
@@ -2164,6 +2186,25 @@ function coDeviceRowHtml(entry){
 
 // Session checklist. Returns the rows it drew so the mobile bar can reuse them
 // rather than recomputing.
+// A hint, never a rule: when something from a kit is in the basket and no
+// MacBook is yet, say which MacBooks that kit is usually paired with. It reads
+// the Kits roster, which only an Admin's browser loads, so for everyone else
+// it simply isn't there. Nothing here changes what Check Out requires.
+function pairedMacHint(rows){
+  try {
+    const mac = rows.find(r => r.label === "MacBook");
+    if (!mac || mac.met || !ktKits.length) return "";
+    const kitNames = new Set([...coSelectedDevices.values()].map(r => String(r.device.kit || "").trim())
+      .filter(k => k.indexOf(KIT_TRACKER_PREFIX) === 0).map(k => k.slice(KIT_TRACKER_PREFIX.length)));
+    const lines = [...kitNames].map(name => {
+      const kit = ktKits.find(k => k.name === name);
+      const tags = kit ? kit.slots.filter(s => s.paired && s.item).map(s => s.item.tag || s.item.serial).filter(Boolean) : [];
+      return tags.length ? `${name} is usually paired with ${tags.join(" and ")}.` : "";
+    }).filter(Boolean);
+    return lines.length ? `<div class="req-hint">MacBook: ${escapeHtml(lines.join(" "))}</div>` : "";
+  } catch (err){ return ""; }
+}
+
 function renderRequirements(project, location){
   const wrap = document.getElementById("co-req-wrap");
   const rows = requirementRows(project, location);
@@ -2177,6 +2218,7 @@ function renderRequirements(project, location){
         <span class="req-score">${done} of ${rows.length} ready</span>
       </div>
       <div class="req-bar"><div class="req-fill" style="width:${pct}%"></div></div>
+      ${pairedMacHint(rows)}
       <div class="req-rows">${rows.map(r => {
         // Amber rather than plain grey when nothing matching exists to take:
         // that's a supply problem, not something the moderator forgot.
@@ -4074,34 +4116,54 @@ function renderIssues(){
 // (Moderating/Uploading) — two unrelated meanings of "role". This is UI gating
 // only: the flows behind it are open URLs, exactly like the rest of the site.
 //
-// WHAT THE SERVER OWNS: the roster (what is in each slot now) and the
-// append-only swap log. This page never edits a roster row itself; it sends one
-// action and the Log flow's Office Script applies it to both tables together.
-// After a confirmed save the page applies the same change locally so the grid
-// is right straight away; the next Reload shows what the workbook says.
+// WHAT THE SERVER OWNS: the roster (what is in each slot now), the append-only
+// swap log, and the Hardware Tracker's Devices.kit / status. This page never
+// edits a row itself. One confirmed action is TWO small posts, in this order:
+//   1. HW_KIT_UPDATE_URL  'HWTracker KitUpdate': writes only kit (and status) on
+//      the devices involved, and refuses the whole batch if any device's kit is
+//      no longer what this page loaded. It is NOT the Hardware Tracker's Save.
+//   2. KIT_SWAP_LOG_URL   'KitSwap - Log': updates the roster and appends the
+//      log row. Dropping on Repair / Broken then also files a Device Issue.
+// Doing the tracker first means a conflict there stops everything before the
+// roster or log has been touched. After a confirmed save the page applies the
+// same change locally; the next Reload shows what the workbooks say.
 
 // Spares: the same project/location filter idea as Check Out (a device's
-// `bucket` is its project), but pinned instead of picked, and matched trimmed
-// and case-insensitively because the lab has been entered both ways.
-const KIT_SPARES_FILTER = { project: "Sesame", locations: ["LV Lab", "Las Vegas Lab"] };
+// `bucket` is its project), but pinned instead of picked. The tracker's location
+// value for the Las Vegas lab is literally "NV.LasVegas"; the UI calls it
+// "LV Lab". Compared trimmed and case-insensitively.
+const KIT_SPARES_FILTER = { project: "Sesame", locations: ["NV.LasVegas"], label: "LV Lab" };
 
-// What each kind of slot accepts. `match` is a case-insensitive substring of
-// the tracker's model, same technique as SESSION_REQUIREMENTS above. Order
-// matters only in that the first type that matches wins.
+// The tracker's `kit` value for a device in "Kit 3" is "Sesame Kit 3".
+const KIT_TRACKER_PREFIX = "Sesame ";
+function ktTrackerKit(kitName){ return kitName ? KIT_TRACKER_PREFIX + kitName : ""; }
+
+// What each kind of slot accepts: the tracker's model, exactly (trimmed,
+// case-insensitive). Not a substring match: a model that merely contains
+// "MacBook" is not necessarily a laptop a kit takes.
+// The SSD model string is the one value here not yet confirmed against the
+// tracker's Devices table (KIT_SWAP_SETUP.md, open questions).
 const KIT_SLOT_TYPES = {
-  macbook: { label: "MacBook",                match: ["MacBook"] },
-  mic:     { label: "Ambi-Mic",               match: ["Ambi-Mic", "Ambi Mic", "AmbiMic"] },
-  camera:  { label: "Camera",                 match: ["Insta 360", "Camera"] },
-  radio:   { label: "Radio Wave Transmitter", match: ["Radio Wave Transmitter"] }
+  ssd:     { label: "8 TB SSD",               models: ["8 TB SSD"] },
+  mic:     { label: "Ambi-Mic",               models: ["Ambi-Mic"] },
+  camera:  { label: "Camera",                 models: ["Insta 360 X5"] },
+  radio:   { label: "Radio Wave Transmitter", models: ["Radio Wave Transmitter"] },
+  macbook: { label: "MacBook",                models: ["MacBook"] }
 };
-// Five slots per kit. `slot` is the value stored in the roster's Slot column.
+// Four REQUIRED slots per kit: the items the tracker's `kit` column carries
+// ("Sesame Kit N"). Plus two PAIRED MacBooks, an optional extra shown in their
+// own row: they are remembered in the roster only. They never get a tracker
+// `kit` value and Check Out never requires them. `slot` is the value stored in
+// the roster's Slot column.
 const KIT_SLOTS = [
-  { slot: "MacBook 1",              type: "macbook" },
-  { slot: "MacBook 2",              type: "macbook" },
+  { slot: "SSD",                    type: "ssd" },
   { slot: "Ambi-Mic",               type: "mic" },
   { slot: "Camera",                 type: "camera" },
-  { slot: "Radio Wave Transmitter", type: "radio" }
+  { slot: "Radio Wave Transmitter", type: "radio" },
+  { slot: "Paired MacBook 1",       type: "macbook", paired: true },
+  { slot: "Paired MacBook 2",       type: "macbook", paired: true }
 ];
+function ktSlotShortLabel(s){ return s.paired ? s.slot.replace("Paired ", "") : s.slot; }
 
 // Header names, verbatim, for the two tables (see ISSUE_FIELDS for why they sit
 // together). Columns are matched by header, never by position, so the owner can
@@ -4123,7 +4185,6 @@ const KIT_REASON_MIN = 3;
 const KIT_STALE_MS = 60 * 1000;
 
 let ktKits = [];        // [{ name, slots: [{ slot, type, item|null }] }]
-let ktBroken = [];      // items currently in the Repair / Broken box
 let ktLog = [];         // normalized log rows, oldest first
 let ktLoading = false, ktLoadedAt = 0, ktLoadError = "", ktEverLoaded = false;
 let ktDrag = null;      // source being dragged
@@ -4171,7 +4232,7 @@ function refreshKitsAccess(){
 }
 
 function ktResetAll(){
-  ktKits = []; ktBroken = []; ktLog = []; ktEverLoaded = false; ktLoadError = "";
+  ktKits = []; ktLog = []; ktEverLoaded = false; ktLoadError = "";
   ktDrag = null; ktSelected = null; ktPending = null; ktSaving = false; ktFlash = null; ktDirty = false;
   ["kt-spares", "kt-repair", "kt-kits", "kt-side", "kt-banner"].forEach(id => {
     const el = document.getElementById(id); if (el) el.innerHTML = "";
@@ -4183,42 +4244,36 @@ function ktResetAll(){
 // An "item" is the same small shape wherever it came from: a tracker device, a
 // roster row, or a log row. Asset tags in the workbook can carry stray spaces,
 // so everything is trimmed here, once.
+//
+// IDENTITY IS THE HARDWARE TRACKER `id` (item.ref), NEVER THE TAG. Tags are not
+// unique in the tracker (DC0API exists as two different devices), and a roster
+// entry written with a stale tag must not silently match the wrong one.
 function ktCleanId(v){ const s = String(v ?? "").trim(); return isBlankIdentity(s) ? "" : s; }
 function ktItem(name, serial, tag, ref){
   return { name: String(name ?? "").trim(), serial: ktCleanId(serial), tag: ktCleanId(tag), ref: String(ref ?? "").trim() };
 }
-function ktItemKeys(it){
-  const k = [];
-  if (!it) return k;
-  if (it.ref) k.push("ref:" + it.ref.toLowerCase());
-  if (it.tag) k.push("tag:" + it.tag.toLowerCase());
-  if (it.serial) k.push("ser:" + it.serial.toLowerCase());
-  return k;
-}
 function ktSameItem(a, b){
-  if (!a || !b) return false;
-  const kb = new Set(ktItemKeys(b));
-  return ktItemKeys(a).some(x => kb.has(x));
+  return !!(a && b && a.ref && b.ref && a.ref === b.ref);
 }
-function ktHasIdentity(it){ return ktItemKeys(it).length > 0; }
 function ktItemMeta(it){
   if (!it) return "";
-  return [it.tag, it.serial && it.serial !== it.tag ? it.serial : ""].filter(Boolean).join(" · ") || "no tag recorded";
+  return [it.tag, it.serial].filter(Boolean).join(" · ") || "no tag recorded";
 }
 function ktItemLabel(it){
   if (!it) return "Empty";
   return (it.name || "Item") + " · " + (it.tag || it.serial || "no tag");
 }
 function ktTypeOfModel(model){
-  const m = String(model || "").toLowerCase();
-  const order = ["radio", "macbook", "mic", "camera"];
-  return order.find(t => KIT_SLOT_TYPES[t].match.some(n => m.includes(n.toLowerCase()))) || "";
+  const m = normIdentity(model);
+  return Object.keys(KIT_SLOT_TYPES).find(t => KIT_SLOT_TYPES[t].models.some(n => normIdentity(n) === m)) || "";
 }
 function ktTrackerDeviceFor(item){
-  if (!item) return null;
-  return liveDevices.find(d =>
-    (item.ref && d.id === item.ref) ||
-    (item.tag && normIdentity(d.tag) === normIdentity(item.tag))) || null;
+  if (!item || !item.ref) return null;
+  return liveDevices.find(d => d.id === item.ref) || null;
+}
+function ktInLabSesame(d){
+  return normIdentity(d.bucket) === normIdentity(KIT_SPARES_FILTER.project) &&
+    KIT_SPARES_FILTER.locations.map(normIdentity).includes(normIdentity(d.location));
 }
 
 // ---- loading ----------------------------------------------------------------
@@ -4237,25 +4292,21 @@ function ktBuildKits(rosterRows){
       const row = rows.find(r => r.kit === name && normIdentity(r.slot) === normIdentity(def.slot));
       const item = row && normIdentity(row.status) !== "empty"
         ? ktItem(row.device, row.serial, row.tag, row.ref) : null;
-      return { slot: def.slot, type: def.type, item: item && (item.name || ktHasIdentity(item)) ? item : null };
+      return { slot: def.slot, type: def.type, paired: !!def.paired, item: item && (item.name || item.ref || item.tag || item.serial) ? item : null };
     })
   }));
 }
 
-// Walks the log oldest-first: a "broken" action puts its old item in the
-// Repair / Broken box and a later "restore" of the same item takes it out.
-function ktDeriveBroken(logRows){
-  let list = [];
-  logRows.forEach(r => {
-    if (r.action === "broken"){
-      const it = ktItem(r.oldDevice, r.oldSerial, r.oldTag, r.oldRef);
-      if (ktHasIdentity(it) && !list.some(b => ktSameItem(b, it))) list.push(it);
-    } else if (r.action === "restore"){
-      const it = ktItem(r.newDevice, r.newSerial, r.newTag, r.newRef);
-      list = list.filter(b => !ktSameItem(b, it));
-    }
-  });
-  return list;
+// The Repair / Broken box is what the Hardware Tracker says: Sesame devices in
+// the lab, of a kit type, with status "broken", that are not sitting in a kit.
+// (Dropping on the box writes that status, so the tracker and the box agree.)
+function ktBrokenList(){
+  const inKit = new Set();
+  ktKits.forEach(k => k.slots.forEach(s => { if (s.item && s.item.ref) inKit.add(s.item.ref); }));
+  return liveDevices
+    .filter(d => d.status === "broken" && ktInLabSesame(d) && ktTypeOfModel(d.model) && !inKit.has(d.id))
+    .map(d => ktItem(d.model, d.serial, d.tag, d.id))
+    .sort((a, b) => (a.tag || a.serial).localeCompare(b.tag || b.serial, undefined, { numeric: true }));
 }
 
 async function loadKits(){
@@ -4268,7 +4319,10 @@ async function loadKits(){
   ktLoading = true;
   renderKtStatus();
   try {
-    const res = await fetch(KIT_LOAD_URL, { method: "POST" });
+    // The tracker and issue lists are refreshed with it: each action sends the
+    // kit values this page last saw, and a stale copy would only turn into a
+    // needless conflict.
+    const [res] = await Promise.all([fetch(KIT_LOAD_URL, { method: "POST" }), loadMainTrackerData(), loadIssues()]);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     if (!isKitsAdmin()) return; // role changed while this was in flight
@@ -4276,7 +4330,6 @@ async function loadKits(){
     ktLog = (data.log || []).map(r => ktMapRow(r, KIT_LOG_FIELDS))
       .filter(r => r.id && !seen.has(r.id) && (seen.add(r.id), true));
     ktKits = ktBuildKits(data.roster);
-    ktBroken = ktDeriveBroken(ktLog);
     ktLoadError = "";
     ktEverLoaded = true;
     // Whatever was half-staged was based on the old picture.
@@ -4292,24 +4345,21 @@ async function loadKits(){
 }
 
 // ---- derived: spares --------------------------------------------------------
-// A spare is a tracker device in Sesame / the Las Vegas lab, of a type a kit
-// takes, that is not: checked out, held by an unresolved Device Issue, already
-// in a kit, or sitting in the Repair / Broken box. Nothing is stored for
-// "spares" — it is recomputed, so an item that leaves a kit is a spare again
-// the moment the kit changes, provided the tracker places it in that lab.
+// A spare is a tracker device in Sesame / the lab, of a type a kit takes, that
+// is not: broken, checked out, held by an unresolved Device Issue, or already in
+// a kit (in the roster, or carrying a `kit` value in the tracker). Nothing is
+// stored for "spares" — it is recomputed, so an item that leaves a kit is a
+// spare again as soon as the tracker says it has no kit.
 function ktSpares(){
-  const held = new Set();
-  ktKits.forEach(k => k.slots.forEach(s => ktItemKeys(s.item).forEach(x => held.add(x))));
-  ktBroken.forEach(b => ktItemKeys(b).forEach(x => held.add(x)));
+  const inKit = new Set();
+  ktKits.forEach(k => k.slots.forEach(s => { if (s.item && s.item.ref) inKit.add(s.item.ref); }));
   const blocked = blockedDeviceMap();
   const out = openDeviceIds();
-  const project = normIdentity(KIT_SPARES_FILTER.project);
-  const locations = KIT_SPARES_FILTER.locations.map(normIdentity);
   return liveDevices
-    .filter(d => d.status !== "broken" && normIdentity(d.bucket) === project &&
-                 locations.includes(normIdentity(d.location)) && !blocked.has(d.id) && !out.has(d.id))
+    .filter(d => d.status !== "broken" && ktInLabSesame(d) && !String(d.kit || "").trim() &&
+                 !blocked.has(d.id) && !out.has(d.id) && !inKit.has(d.id))
     .map(d => ({ device: d, item: ktItem(d.model, d.serial, d.tag, d.id), type: ktTypeOfModel(d.model) }))
-    .filter(e => e.type && !ktItemKeys(e.item).some(x => held.has(x)))
+    .filter(e => e.type)
     .sort((a, b) => (a.item.tag || a.item.serial).localeCompare(b.item.tag || b.item.serial, undefined, { numeric: true }));
 }
 
@@ -4333,6 +4383,11 @@ function ktCheckDrop(src, target){
   if (target.kind === "repair"){
     if (src.kind === "repair") return { ok: false, reason: "Already in Repair / Broken", hint: "Already there" };
     return { ok: true, hint: "Mark broken" };
+  }
+  if (target.kind === "spares"){
+    if (src.kind === "kit") return { ok: true, hint: "Remove from kit" };
+    return { ok: false, hint: "Not in a kit", reason: src.kind === "repair"
+      ? "Use Return to service for items in Repair / Broken" : "That item is already a spare" };
   }
   const slot = ktSlotRef(target.kit, target.slot);
   if (!slot) return { ok: false, reason: "Unknown slot", hint: "Unknown slot" };
@@ -4362,7 +4417,9 @@ function ktCheckDrop(src, target){
 //              target occupied:  the displaced item either SWAPS into the
 //                                vacated slot (default: both kits stay full)
 //                                or goes back to spares (vacated slot empty)
+//   remove   kit item -> spares: slot left empty, device NOT marked broken
 //   broken   kit item or spare -> Repair / Broken (a kit slot is left empty)
+//            and a Device Issue is filed for the device
 //   restore  Repair / Broken item -> back to spares ("Return to service")
 function ktBuildPlan(src, target){
   const base = { id: "ksw-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
@@ -4370,6 +4427,10 @@ function ktBuildPlan(src, target){
   if (src.kind === "repair"){
     return { ...base, action: "restore", kit: "", slot: "", oldItem: null, newItem: src.item,
       fromKit: "", fromSlot: "", displacedTo: "" };
+  }
+  if (target.kind === "spares"){
+    return { ...base, action: "remove", kit: src.kit, slot: src.slot, oldItem: src.item, newItem: null,
+      fromKit: "", fromSlot: "", displacedTo: "spares" };
   }
   if (target.kind === "repair"){
     return { ...base, action: "broken", kit: src.kind === "kit" ? src.kit : "", slot: src.kind === "kit" ? src.slot : "",
@@ -4387,7 +4448,7 @@ function ktBuildPlan(src, target){
 
 function ktActionTitle(plan){
   return { replace: "Replace item", fill: "Fill empty slot", move: "Move between kits",
-           broken: "Mark as broken", restore: "Return to service" }[plan.action] || plan.action;
+           remove: "Remove from kit", broken: "Mark as broken", restore: "Return to service" }[plan.action] || plan.action;
 }
 
 // The before/after rows shown in the confirm panel, and also what the apply
@@ -4404,6 +4465,8 @@ function ktPlanChanges(plan){
         new: plan.displacedTo === "swap" ? plan.oldItem : null });
       return rows;
     }
+    case "remove":
+      return [{ where: where(plan.kit, plan.slot), old: plan.oldItem, new: null }];
     case "broken":
       return plan.kit
         ? [{ where: where(plan.kit, plan.slot), old: plan.oldItem, new: null }]
@@ -4422,12 +4485,70 @@ function ktPlanNotes(plan){
       return plan.displacedTo === "swap"
         ? [ktItemLabel(plan.oldItem) + " takes the place " + ktItemLabel(plan.newItem) + " leaves, so both kits stay full."]
         : [ktItemLabel(plan.oldItem) + " goes back to spares.", plan.fromKit + " · " + plan.fromSlot + " is left empty until you fill it."];
-    case "broken":
-      return plan.kit ? ["The slot stays empty until you fill it with a spare.", "The item will not be offered as a spare while it is in Repair / Broken."]
-                      : ["The item will not be offered as a spare while it is in Repair / Broken."];
-    case "restore": return ["The item becomes a spare again (if the tracker has it in the lab and no open issue)."];
+    case "remove":
+      return [ktItemLabel(plan.oldItem) + " goes back to spares. It is not marked broken.",
+              "The slot stays empty until you fill it with a spare."];
+    case "broken": {
+      const n = ["A Device Issue is filed for it automatically, using your reason as the description.",
+                 "It is not offered as a spare while it is in Repair / Broken."];
+      return plan.kit ? ["The slot stays empty until you fill it with a spare."].concat(n) : n;
+    }
+    case "restore": {
+      const n = ["The device becomes available again (Hardware Tracker status set back to instock)."];
+      const issue = blockedDeviceMap().get(plan.newItem.ref);
+      if (issue) n.push("Its Device Issue is still " + (issue.status || "Open") + ". It will not be offered as a spare until the Audit Lead sets that report to Resolved.");
+      return n;
+    }
   }
   return [];
+}
+
+// What the Hardware Tracker's Devices.kit (and status) must become, as the list
+// the 'HWTracker KitUpdate' flow takes. `expectedKit` is the kit value this page
+// last loaded for the device: if the tracker has moved on since, the flow
+// refuses the whole batch. newStatus "" means "leave status alone".
+//
+// PAIRED MACBOOKS NEVER GET A KIT VALUE. For them `expectedKit`/`newKit` are
+// null ("do not touch the kit cell, do not guard on it"), and an action that
+// would only have changed a MacBook's kit produces no tracker change at all.
+// Only a MacBook marked broken (or returned to service) is sent, for its status.
+function ktIsMac(item){
+  const d = ktTrackerDeviceFor(item);
+  return ktTypeOfModel((d && d.model) || (item && item.name)) === "macbook";
+}
+function ktTrackerChanges(plan){
+  const items = [], missing = [];
+  const add = (item, newKit, newStatus) => {
+    if (!item) return;
+    const mac = ktIsMac(item);
+    if (mac && !newStatus) return;
+    const d = ktTrackerDeviceFor(item);
+    if (!d){ missing.push(item); return; }
+    items.push({ id: d.id, expectedKit: mac ? null : String(d.kit || "").trim(), newKit: mac ? null : newKit,
+      newStatus: newStatus || "", _tag: d.tag, _model: d.model });
+  };
+  switch (plan.action){
+    case "replace": add(plan.newItem, ktTrackerKit(plan.kit)); add(plan.oldItem, ""); break;
+    case "fill": add(plan.newItem, ktTrackerKit(plan.kit)); break;
+    case "move":
+      add(plan.newItem, ktTrackerKit(plan.kit));
+      if (plan.oldItem) add(plan.oldItem, plan.displacedTo === "swap" ? ktTrackerKit(plan.fromKit) : "");
+      break;
+    case "remove": add(plan.oldItem, ""); break;
+    case "broken": add(plan.oldItem, "", "broken"); break;
+    case "restore": add(plan.newItem, "", "instock"); break;
+  }
+  return { items, missing };
+}
+// Something that makes the action impossible before anything is sent.
+function ktPlanProblem(plan){
+  const t = ktTrackerChanges(plan);
+  if (t.missing.length){
+    const m = t.missing[0];
+    return (m.name || "An item") + (m.tag ? " (" + m.tag + ")" : "") + " has no matching device in the Hardware Tracker data" +
+      (m.ref ? " (id " + m.ref + ")" : " (the roster row has no Device Ref)") + ". Reload, or fix its Device Ref in the roster.";
+  }
+  return "";
 }
 
 // The flat JSON the Log flow receives. Every field is always present, a plain
@@ -4454,20 +4575,41 @@ function ktApplyPlan(plan){
       ktSlotRef(plan.fromKit, plan.fromSlot).item = plan.displacedTo === "swap" ? plan.oldItem : null;
       break;
     }
-    case "broken":
-      if (plan.kit) ktSlotRef(plan.kit, plan.slot).item = null;
-      ktBroken.push(plan.oldItem);
-      break;
-    case "restore": ktBroken = ktBroken.filter(b => !ktSameItem(b, plan.newItem)); break;
+    case "remove": ktSlotRef(plan.kit, plan.slot).item = null; break;
+    case "broken": if (plan.kit) ktSlotRef(plan.kit, plan.slot).item = null; break;
+    case "restore": break;
   }
 }
 
-// HOOK — Hardware Tracker sync. NOT BUILT. The plan is for the tracker's `kit`
-// field (and `status: broken`) to follow what is decided here. When that flow
-// exists, call it from this one place with the saved entry; `entry` is the
-// exact payload the Log flow received (see KIT_SWAP_SETUP.md, "Tracker sync").
-// Do not add a second write path anywhere else.
-function ktAfterSwapSaved(entry){ /* intentionally empty */ }
+// Mirrors a successful tracker update into the copy of the devices this page
+// holds, so spares and the Repair box are right before the next poll.
+function ktApplyTrackerLocal(items){
+  items.forEach(c => {
+    const d = liveDevices.find(x => x.id === c.id);
+    if (!d) return;
+    if (c.newKit !== null) d.kit = c.newKit;
+    if (c.newStatus) d.status = c.newStatus;
+  });
+}
+
+// Repair / Broken files a Device Issue through the same postIssue() Check In
+// uses when gear comes back Damaged, so it lands in the same table, withholds
+// the device from Check Out until the Audit Lead resolves it, and shows in
+// Device Issues. Filed only after the swap itself was saved.
+async function ktFileRepairIssue(plan){
+  const item = plan.oldItem;
+  const d = ktTrackerDeviceFor(item);
+  return postIssue({
+    id: "iss-" + Date.now().toString() + Math.random().toString(36).slice(2),
+    ts: pacificTimestamp(),
+    reportedBy: (authInfo && (authInfo.name || authInfo.login)) || "", partner: partnerName,
+    project: d ? d.bucket : KIT_SPARES_FILTER.project, location: d ? d.location : "",
+    serial: item.serial, tag: item.tag, deviceType: item.name || (d && d.model) || "",
+    description: "Marked broken from the Kits tab" + (plan.kit ? " (was in " + plan.kit + " · " + plan.slot + ")" : "") +
+      ": " + plan.reason.trim(),
+    context: "Other", deviceRef: item.ref
+  });
+}
 
 // ---- saving -----------------------------------------------------------------
 async function ktConfirm(){
@@ -4478,26 +4620,55 @@ async function ktConfirm(){
     renderKtSide();
     return;
   }
-  if (kitUrlMissing(KIT_SWAP_LOG_URL)){
-    plan.error = "KIT_SWAP_LOG_URL isn't set yet — build the 'KitSwap - Log' flow (KIT_SWAP_SETUP.md) and paste its URL into index.html.";
+  const problem = ktPlanProblem(plan);
+  if (problem){ plan.error = problem; renderKtSide(); return; }
+  const unset = kitUrlMissing(HW_KIT_UPDATE_URL) ? "HW_KIT_UPDATE_URL ('HWTracker KitUpdate')"
+    : kitUrlMissing(KIT_SWAP_LOG_URL) ? "KIT_SWAP_LOG_URL ('KitSwap - Log')" : "";
+  if (unset){
+    plan.error = unset + " isn't set yet — build the flow (KIT_SWAP_SETUP.md) and paste its URL into index.html.";
     renderKtSide();
     return;
   }
   ktSaving = true; plan.error = "";
   renderKtSide();
-  const payload = ktPayload(plan);
-  // One POST per confirmed action. The id was minted when the action was
-  // staged, so any resend of this same action (including postJsonWithRetry's
+
+  // Step 1 — the Hardware Tracker. All-or-nothing, and guarded by expectedKit.
+  // Skipped on a second try of the same action once it has gone through.
+  const changes = ktTrackerChanges(plan).items;
+  if (!plan.trackerDone && changes.length === 0) plan.trackerDone = true; // paired MacBooks: roster only
+  if (!plan.trackerDone){
+    const hw = await postJsonWithRetry(HW_KIT_UPDATE_URL, {
+      batchId: plan.id,
+      items: changes.map(c => ({ id: c.id, expectedKit: c.expectedKit, newKit: c.newKit, newStatus: c.newStatus }))
+    }, "Kit tracker update");
+    if (!hw.ok){
+      ktSaving = false;
+      if (hw.unknown){
+        plan.unknown = true;
+        plan.error = "The Hardware Tracker update didn't answer in time — it may still have gone through. Reload the kits to check before doing this again.";
+      } else {
+        plan.error = "Nothing was saved. The Hardware Tracker refused it — most likely someone changed one of these devices' kit since you loaded. Reload the kits and try again.";
+      }
+      renderKtSide();
+      return;
+    }
+    plan.trackerDone = true;
+    ktApplyTrackerLocal(changes);
+  }
+
+  // Step 2 — roster + log. One POST per confirmed action. The id was minted
+  // when the action was staged, so any resend (including postJsonWithRetry's
   // 429/5xx retries) carries the same id and the flow drops the duplicate.
   // 504/408 are never retried there; they come back as unknown.
+  const payload = ktPayload(plan);
   const result = await postJsonWithRetry(KIT_SWAP_LOG_URL, payload, "Kit swap");
   ktSaving = false;
   if (!result.ok){
     if (result.unknown){
       plan.unknown = true;
-      plan.error = "The server didn't answer in time — this may still have been saved. Reload the kits to check before doing it again.";
+      plan.error = "The Hardware Tracker was updated, but the log didn't answer in time — it may still have been saved. Reload the kits to check before doing this again.";
     } else {
-      plan.error = "Not saved. If somebody else just changed these kits, reload and try again.";
+      plan.error = "The Hardware Tracker was updated, but the roster and log weren't saved. Press Confirm to try saving them again (same id, so nothing is doubled), or reload if someone else changed these kits.";
     }
     renderKtSide();
     return;
@@ -4505,9 +4676,19 @@ async function ktConfirm(){
   ktApplyPlan(plan);
   ktLog.push({ ...payload });
   ktPending = null; ktSelected = null;
-  ktFlash = { kind: "ok", text: ktActionTitle(plan) + " saved and logged (" + plan.id + ")." };
-  try { ktAfterSwapSaved(payload); } catch (err){ console.warn("Tracker sync hook failed:", err); }
+  ktFlash = { kind: "ok", text: ktActionTitle(plan) + " saved: " + (changes.length
+    ? "Hardware Tracker, roster and log"
+    : "roster and log (the tracker's kit field isn't used for paired MacBooks)") + " (" + plan.id + ")." };
   renderKits();
+
+  if (plan.action === "broken"){
+    const filed = await ktFileRepairIssue(plan);
+    if (filed.ok) ktFlash = { kind: "ok", text: ktFlash.text + " A Device Issue was filed." };
+    else ktFlash = { kind: "warn", text: ktFlash.text + (filed.unknown
+      ? " The Device Issue didn't confirm in time — check Device Issues before filing it again."
+      : " The Device Issue could NOT be filed — use \u201cReport a device issue\u201d for this device.") };
+    renderKits();
+  }
 }
 
 // ---- staging ----------------------------------------------------------------
@@ -4533,6 +4714,7 @@ function ktCancelPending(){
 function ktTargetOf(el){
   if (!el) return null;
   if (el.dataset.ktTarget === "repair") return { kind: "repair" };
+  if (el.dataset.ktTarget === "spares") return { kind: "spares" };
   if (el.dataset.ktTarget === "slot") return { kind: "slot", kit: el.dataset.kit, slot: el.dataset.slot };
   return null;
 }
@@ -4583,17 +4765,18 @@ function ktBadgesFor(item){
   const dev = ktTrackerDeviceFor(item);
   if (!dev) return "";
   let h = "";
+  if (dev.status === "broken") h += '<span class="kt-badge issue" title="Hardware Tracker status: broken">Broken</span>';
   if (blockedDeviceMap().has(dev.id)) h += '<span class="kt-badge issue" title="Open device issue">Issue</span>';
   if (openDeviceIds().has(dev.id)) h += '<span class="kt-badge out" title="Checked out right now">Out</span>';
   return h;
 }
 
-function ktCardHtml(item, attrs, extraClass, badges){
-  return `<div class="kt-card ${extraClass || ""}" draggable="true" tabindex="0" role="button" ${attrs}
+function ktCardHtml(item, attrs, extraClass, badges, removeBtn){
+  return `<div class="kt-card ${extraClass || ""}" draggable="true" tabindex="0" role="group" ${attrs}
       aria-label="${escapeHtml(ktItemLabel(item))}" title="${escapeHtml(item.name + " · " + ktItemMeta(item))}">
     <span class="kt-grip" aria-hidden="true">⠿</span>
     <div class="kt-card-main"><div class="kt-card-name">${escapeHtml(item.name || "Item")}</div>
-      <div class="kt-card-meta">${escapeHtml(item.tag || item.serial || "no tag recorded")}</div></div>${badges || ""}</div>`;
+      <div class="kt-card-meta">${escapeHtml(item.tag || item.serial || "no tag recorded")}</div></div>${badges || ""}${removeBtn || ""}</div>`;
 }
 
 function renderKtStatus(){
@@ -4607,6 +4790,9 @@ function renderKtBanner(){
   const el = document.getElementById("kt-banner");
   const msgs = [];
   if (ktLoadError) msgs.push(`<div class="kt-banner err">${escapeHtml(ktLoadError)}</div>`);
+  const noRef = [];
+  ktKits.forEach(k => k.slots.forEach(s => { if (s.item && !s.item.ref) noRef.push(k.name + " · " + s.slot); }));
+  if (noRef.length) msgs.push(`<div class="kt-banner err">These roster rows have no Device Ref (the Hardware Tracker id), so they can't be swapped: ${escapeHtml(noRef.join(", "))}. Fill the Device Ref column in the roster (KIT_SWAP_SETUP.md).</div>`);
   if (!issuesReachable) msgs.push('<div class="kt-banner">The Device Issues list could not be loaded, so spares with an open issue may be listed. Check with the Hardware Tracking Owner before using one.</div>');
   el.innerHTML = msgs.join("");
 }
@@ -4620,7 +4806,7 @@ function renderKtSpares(){
   const selectedDev = ktSelected && ktSelected.kind === "spare" ? ktSelected.dev : "";
   document.getElementById("kt-spares").innerHTML = Object.keys(KIT_SLOT_TYPES).map(t => {
     const list = shown.filter(e => e.type === t);
-    return `<div class="kt-group"><div class="kt-group-head">${escapeHtml(KIT_SLOT_TYPES[t].label)}<span>${list.length}</span></div>` +
+    return `<div class="kt-group"><div class="kt-group-head">${escapeHtml(KIT_SLOT_TYPES[t].label)}${t === "macbook" ? ' <small style="font-weight:500;color:var(--sub)">for pairing</small>' : ""}<span>${list.length}</span></div>` +
       (list.length
         ? list.map(e => ktCardHtml(e.item, `data-kt-src="spare" data-dev="${escapeHtml(e.device.id)}"`,
             selectedDev === e.device.id ? "selected" : "")).join("")
@@ -4630,13 +4816,25 @@ function renderKtSpares(){
 
 function renderKtRepair(){
   const el = document.getElementById("kt-repair");
+  const broken = ktBrokenList();
   el.innerHTML = `<div class="kt-repair-top"><div><div class="kt-repair-title">🔧 Repair / Broken</div>
-      <div class="kt-repair-sub">Drop a kit item or a spare here to mark it broken.</div></div>
-      <div class="kt-repair-sub">${ktBroken.length} in repair</div></div>` +
-    (ktBroken.length
-      ? `<div class="kt-repair-items">${ktBroken.map((b, i) => `<div class="kt-repair-item"><div><b>${escapeHtml(b.name || "Item")}</b><br><span>${escapeHtml(ktItemMeta(b))}</span></div>
-          <button data-kt-restore="${i}">Return to service</button></div>`).join("")}</div>`
+      <div class="kt-repair-sub">Drop a kit item or a spare here to mark it broken. A Device Issue is filed for it.</div></div>
+      <div class="kt-repair-sub">${broken.length} in repair</div></div>` +
+    (broken.length
+      ? `<div class="kt-repair-items">${broken.map(b => `<div class="kt-repair-item"><div><b>${escapeHtml(b.name || "Item")}</b><br><span>${escapeHtml(ktItemMeta(b))}</span></div>
+          <button data-kt-restore="${escapeHtml(b.ref)}">Return to service</button></div>`).join("")}</div>`
       : "");
+}
+
+function ktSlotHtml(k, s, sel){
+  return `<div class="kt-slot" data-kt-target="slot" data-kit="${escapeHtml(k.name)}" data-slot="${escapeHtml(s.slot)}">
+    <div class="kt-slot-label">${escapeHtml(ktSlotShortLabel(s))}</div>
+    ${s.item
+      ? ktCardHtml(s.item, `data-kt-src="kit" data-kit="${escapeHtml(k.name)}" data-slot="${escapeHtml(s.slot)}"`,
+          sel && sel.kit === k.name && sel.slot === s.slot ? "selected" : "", ktBadgesFor(s.item),
+          `<button class="kt-x" data-kt-remove title="Remove from kit (not broken)" aria-label="Remove ${escapeHtml(ktItemLabel(s.item))} from ${escapeHtml(k.name)}">✕</button>`)
+      : `<div class="kt-empty">Empty — drop a ${escapeHtml(KIT_SLOT_TYPES[s.type].label)}</div>`}
+  </div>`;
 }
 
 function renderKtKits(){
@@ -4644,16 +4842,14 @@ function renderKtKits(){
   document.getElementById("kt-kits").innerHTML = ktKits.length === 0
     ? '<div class="empty-hint">No kits loaded.</div>'
     : ktKits.map(k => {
-      const filled = k.slots.filter(s => s.item).length;
+      const req = k.slots.filter(s => !s.paired), paired = k.slots.filter(s => s.paired);
+      const filled = req.filter(s => s.item).length;
       return `<div class="kt-kit"><div class="kt-kit-head"><div class="kt-kit-name">${escapeHtml(k.name)}</div>
-        <span class="kt-kit-count ${filled < k.slots.length ? "gap" : ""}">${filled}/${k.slots.length}</span></div>` +
-        k.slots.map(s => `<div class="kt-slot" data-kt-target="slot" data-kit="${escapeHtml(k.name)}" data-slot="${escapeHtml(s.slot)}">
-          <div class="kt-slot-label">${escapeHtml(s.slot)}</div>
-          ${s.item
-            ? ktCardHtml(s.item, `data-kt-src="kit" data-kit="${escapeHtml(k.name)}" data-slot="${escapeHtml(s.slot)}"`,
-                sel && sel.kit === k.name && sel.slot === s.slot ? "selected" : "", ktBadgesFor(s.item))
-            : `<div class="kt-empty">Empty — drop a ${escapeHtml(KIT_SLOT_TYPES[s.type].label)}</div>`}
-        </div>`).join("") + "</div>";
+        <span class="kt-kit-count ${filled < req.length ? "gap" : ""}" title="Required items in the kit">${filled}/${req.length}</span></div>` +
+        req.map(s => ktSlotHtml(k, s, sel)).join("") +
+        `<div class="kt-paired"><div class="kt-paired-head"><span>Paired MacBooks (optional)</span>
+          <span title="Not part of the kit for Check Out">${paired.filter(s => s.item).length}/${paired.length}</span></div>` +
+        paired.map(s => ktSlotHtml(k, s, sel)).join("") + "</div></div>";
     }).join("");
 }
 
@@ -4678,30 +4874,36 @@ function renderKtSide(){
         <label><input type="radio" name="kt-disp" value="swap" ${p.displacedTo === "swap" ? "checked" : ""}> <span>Swap it into ${escapeHtml(p.fromKit)} · ${escapeHtml(p.fromSlot)} (both kits stay full)</span></label>
         <label><input type="radio" name="kt-disp" value="spares" ${p.displacedTo === "spares" ? "checked" : ""}> <span>Send it back to spares (leaves ${escapeHtml(p.fromKit)} · ${escapeHtml(p.fromSlot)} empty)</span></label></div>` : "";
     const reasonOk = p.reason.trim().length >= KIT_REASON_MIN;
+    const problem = ktPlanProblem(p);
+    const hw = ktTrackerChanges(p).items;
+    const hwHtml = hw.length ? `<div class="kt-hw"><div class="kt-choice-title">Hardware Tracker will be set to</div>
+      ${hw.map(c => `<div class="kt-hw-row"><b>${escapeHtml(c._tag || c.id)}</b> <span>${c.newKit === null ? "kit untouched" : "kit " + (c.expectedKit ? "\u201c" + escapeHtml(c.expectedKit) + "\u201d" : "(none)") + " → " + (c.newKit ? "\u201c" + escapeHtml(c.newKit) + "\u201d" : "(none)")}${c.newStatus ? ", status → " + escapeHtml(c.newStatus) : ""}</span></div>`).join("")}</div>` : "";
+    const macOnly = !hw.length ? '<div class="kt-hw"><div class="kt-choice-title">Hardware Tracker</div><div class="kt-hw-row"><span>Not changed. Paired MacBooks are remembered in the kit roster only.</span></div></div>' : "";
     el.innerHTML = `${flash}<h4>${escapeHtml(ktActionTitle(p))}</h4>
       <div class="kt-sub">Check the change, give a reason, then confirm. Nothing is saved until you do.</div>
       ${ktPlanChanges(p).map(c => `<div class="kt-change"><div class="kt-change-where">${escapeHtml(c.where)}</div>
         <div class="kt-ovn">${ktItemBox(c.old, "old")}<div class="kt-ovn-arrow">→</div>${ktItemBox(c.new, "new")}</div></div>`).join("")}
       <ul class="kt-notes">${ktPlanNotes(p).map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul>
+      ${hwHtml}${macOnly}
       ${choice}
       <label for="kt-reason">Reason <span style="font-weight:400">(required)</span></label>
       <textarea id="kt-reason" placeholder="e.g. Screen cracked at the Tuesday shoot" ${ktSaving || p.unknown ? "disabled" : ""}>${escapeHtml(p.reason)}</textarea>
-      <div class="kt-err" id="kt-err">${escapeHtml(p.error)}</div>
+      <div class="kt-err" id="kt-err">${escapeHtml(p.error || problem)}</div>
       <div class="kt-actions">
         <button id="kt-cancel" ${ktSaving ? "disabled" : ""}>Cancel</button>
         ${p.unknown
           ? '<button class="primary" id="kt-reload-after">Reload kits</button>'
-          : `<button class="primary" id="kt-confirm" ${reasonOk && !ktSaving ? "" : "disabled"}>${ktSaving ? "Saving…" : "Confirm & log"}</button>`}
+          : `<button class="primary" id="kt-confirm" ${reasonOk && !ktSaving && !problem ? "" : "disabled"}>${ktSaving ? "Saving…" : p.trackerDone ? "Retry saving log" : "Confirm & log"}</button>`}
       </div>`;
     return;
   }
   const hint = ktSelected
-    ? `<div class="kt-flash warn"><b>${escapeHtml(ktItemLabel(ktSelected.item))}</b> is selected. Tap a highlighted slot, or the Repair / Broken box. Tap the item again to unselect.</div>`
+    ? `<div class="kt-flash warn"><b>${escapeHtml(ktItemLabel(ktSelected.item))}</b> is selected. Tap a highlighted slot, Spares (to remove it from its kit) or the Repair / Broken box. Tap the item again to unselect.</div>`
     : "";
   const recent = ktLog.slice(-6).reverse();
   el.innerHTML = `${flash}${hint}<h4>Properties</h4>
-    <div class="kt-sub">Drag a spare onto a slot to replace what is there, drag an item to a slot in another kit to move it, or drop anything on Repair / Broken.
-    On a touch screen, tap an item, then tap where it should go.</div>
+    <div class="kt-sub">Drag a spare onto a slot to replace what is there, drag an item to a slot in another kit to move it, drag a kit item to Spares (or press its ✕) to remove it, or drop anything on Repair / Broken.
+    On a touch screen, tap an item, then tap where it should go. Every change needs a reason.</div>
     <div class="kt-recent"><div class="kt-pane-title"><span>Recent changes</span></div>
       ${recent.length ? recent.map(r => `<div class="kt-recent-row"><b>${escapeHtml(r.action)}</b> ${escapeHtml(r.kit ? r.kit + " · " + r.slot : "")}
         ${r.oldDevice || r.oldTag ? escapeHtml((r.oldTag || r.oldDevice)) : "—"} → ${r.newDevice || r.newTag ? escapeHtml(r.newTag || r.newDevice) : "—"}
@@ -4811,8 +5013,14 @@ function renderKits(){
   panel.addEventListener("click", e => {
     const restore = e.target.closest && e.target.closest("[data-kt-restore]");
     if (restore){
-      const item = ktBroken[Number(restore.dataset.ktRestore)];
+      const item = ktBrokenList().find(b => b.ref === restore.dataset.ktRestore);
       if (item && !ktSaving) ktStage({ kind: "repair", item }, { kind: "spares" });
+      return;
+    }
+    const rm = e.target.closest && e.target.closest("[data-kt-remove]");
+    if (rm){
+      const src = ktSourceFromCard(rm.closest(".kt-card[data-kt-src]"));
+      if (src && !ktSaving) ktStage(src, { kind: "spares" });
       return;
     }
     const slotEl = e.target.closest && e.target.closest("[data-kt-target]");
@@ -4855,7 +5063,7 @@ function renderKits(){
     ktPending.error = "";
     const ok = ktPending.reason.trim().length >= KIT_REASON_MIN;
     const btn = document.getElementById("kt-confirm");
-    if (btn) btn.disabled = !ok || ktSaving;
+    if (btn) btn.disabled = !ok || ktSaving || !!ktPlanProblem(ktPending);
     document.getElementById("kt-err").textContent = "";
     e.target.classList.remove("bad");
   });

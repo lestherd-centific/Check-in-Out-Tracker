@@ -171,7 +171,7 @@ Excel returns each column under its **header name verbatim**, spaces and all —
 
 ## 3. Office Scripts in this folder
 
-`KitSwap-Log.OfficeScript.ts` belongs to the admin-only Kits tab, which has its own document: see `KIT_SWAP_SETUP.md`.
+`KitSwap-Log.OfficeScript.ts` and `HWTracker-KitUpdate.OfficeScript.ts` belong to the admin-only Kits tab, which has its own document: see `KIT_SWAP_SETUP.md`.
 
 `CheckoutLog-LogEvent.OfficeScript.ts` and `DeviceIssues-LogIssue.OfficeScript.ts` are **reference copies** of the scripts that live in Excel. Nothing executes them from here.
 
