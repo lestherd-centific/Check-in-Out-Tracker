@@ -906,12 +906,12 @@ const ISSUES_LOG_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environ
 // from KIT_SWAP_SETUP.md. Deliberately placeholders: nothing in the Kits tab
 // calls out until the real flow URLs are pasted here. Same convention as the
 // constants above (the "PASTE_YOUR" prefix is what the loaders test for).
-const KIT_LOAD_URL = "PASTE_YOUR_KITSWAP_LOAD_FLOW_URL_HERE";
-const KIT_SWAP_LOG_URL = "PASTE_YOUR_KITSWAP_LOG_FLOW_URL_HERE";
+const KIT_LOAD_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/075581b196d248d7bb64e2bd4857dbb2/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=uQfpGbeVevaoxsh0GPkn5l2VYeLlr3Li6h7a-P8mViI";
+const KIT_SWAP_LOG_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/24/workflows/1140eedb5aea479c91e36831c6d2f588/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=rK9ej8eYoq_oeziUP-6mf2UJcYIYLtycbaUjNrUH6Uw";
 // 'HWTracker KitUpdate' — a NEW flow that writes only Devices.kit (and status)
 // in the Hardware Tracker's workbook, by device id, refusing the whole batch if
 // any kit changed underneath. Never the tracker's full-table Save flow.
-const HW_KIT_UPDATE_URL = "PASTE_YOUR_HWTRACKER_KITUPDATE_FLOW_URL_HERE";
+const HW_KIT_UPDATE_URL = "https://default9b415834803a4da0afdcfe6b1d52d6.49.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/26/workflows/5475a201b711423f913d21b901df9d08/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=QXv802beWVs4OF1kjWpAFtCGG6rG-EoGp5h8JZ0L7LM";
 
 // What a session needs, per project. A project with no entry here shows no
 // checklist at all, so new projects can be added one at a time.
@@ -2214,7 +2214,7 @@ async function ensurePairHints(){
     const res = await fetch(KIT_LOAD_URL, { method: "POST" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    pairHintsFromKits(ktBuildKits(data.roster));
+    pairHintsFromKits(ktBuildKits(Array.isArray(data.roster) ? data.roster.filter(r => r && typeof r === "object") : []));
     renderDeviceList();
   } catch (err){
     pairHints.tried = true;
@@ -3588,7 +3588,13 @@ async function postJsonWithRetry(url, payload, label){
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (res.ok) return { ok: true };
+      if (res.ok){
+        // Callers that only care about success ignore `body`. The Kits flows
+        // answer { status: "<script result>" }.
+        let body = null;
+        try { body = await res.clone().json(); } catch (e){ body = null; }
+        return { ok: true, body: body };
+      }
       // 504/408 are the one case we must NOT retry. They mean the gateway gave
       // up waiting, not that the flow failed — the run is very often still
       // going and the row still lands. Retrying here is how you get duplicate
@@ -3606,7 +3612,7 @@ async function postJsonWithRetry(url, payload, label){
       // A deliberate rejection — a schema mismatch, a bad payload. Retrying
       // would change nothing and only waste the moderator's time.
       console.error(`${label}: HTTP ${res.status}, not retrying`);
-      return { ok: false };
+      return { ok: false, status: res.status };
     } catch (err){
       // Network-level failure: the request did not complete, so no row was
       // written and a retry cannot duplicate anything.
@@ -4361,9 +4367,14 @@ async function loadKits(){
     const data = await res.json();
     if (!isKitsAdmin()) return; // role changed while this was in flight
     const seen = new Set();
-    ktLog = (data.log || []).map(r => ktMapRow(r, KIT_LOG_FIELDS))
+    // Rows are the 'List rows present in a table' output: keys are the header
+    // names, plus Excel's '@odata.etag' and 'ItemInternalId', which are ignored.
+    // A table with no entries still comes back as one all-empty row.
+    const logRows = Array.isArray(data.log) ? data.log : [];
+    const rosterRows = Array.isArray(data.roster) ? data.roster : [];
+    ktLog = logRows.filter(r => r && typeof r === "object").map(r => ktMapRow(r, KIT_LOG_FIELDS))
       .filter(r => r.id && !seen.has(r.id) && (seen.add(r.id), true));
-    ktKits = ktBuildKits(data.roster);
+    ktKits = ktBuildKits(rosterRows);
     pairHintsFromKits(ktKits);
     ktLoadError = "";
     ktEverLoaded = true;
@@ -4647,6 +4658,13 @@ async function ktFileRepairIssue(plan){
 }
 
 // ---- saving -----------------------------------------------------------------
+// The Kits flows answer { status: "<script result>" }: 200 applied / duplicate /
+// already-applied, 409 conflict: / invalid:, 500 error. Status codes decide; this
+// is only a belt-and-braces check that a 200 never carries a refusal.
+function ktRefusedBody(body){
+  return !!body && /^(conflict|invalid)/i.test(String(body.status || ""));
+}
+
 async function ktConfirm(){
   if (!ktPending || ktSaving || ktPending.unknown) return;
   const plan = ktPending;
@@ -4676,6 +4694,7 @@ async function ktConfirm(){
       batchId: plan.id,
       items: changes.map(c => ({ id: c.id, expectedKit: c.expectedKit, newKit: c.newKit, newStatus: c.newStatus }))
     }, "Kit tracker update");
+    if (hw.ok && ktRefusedBody(hw.body)){ hw.ok = false; hw.status = 409; }
     if (!hw.ok){
       ktSaving = false;
       if (hw.unknown){
@@ -4698,8 +4717,14 @@ async function ktConfirm(){
   const payload = ktPayload(plan);
   const result = await postJsonWithRetry(KIT_SWAP_LOG_URL, payload, "Kit swap");
   ktSaving = false;
+  if (result.ok && ktRefusedBody(result.body)){ result.ok = false; result.status = 409; }
   if (!result.ok){
-    if (result.unknown){
+    if (result.status === 409){
+      // The roster no longer matches what this page showed (or it was refused as
+      // invalid). Pressing Confirm again would only be refused again.
+      plan.unknown = true;
+      plan.error = "The Hardware Tracker was updated, but the roster refused the change: it no longer matches what you were looking at. Reload the kits to see the current state.";
+    } else if (result.unknown){
       plan.unknown = true;
       plan.error = "The Hardware Tracker was updated, but the log didn't answer in time — it may still have been saved. Reload the kits to check before doing this again.";
     } else {
