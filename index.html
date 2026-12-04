@@ -2376,8 +2376,12 @@ async function doCheckout(){
     const d = rec.device;
     if (entries.length > 1) setSyncStatus(`Checking out ${i + 1} of ${entries.length}…`);
     updateProgressModal(`${d.tag} — ${d.model} (${i + 1} of ${entries.length})`, (i / entries.length) * 100);
+    // The id is minted once per selected device and kept on the selection, so
+    // tapping Check out again after an "outcome unknown" reuses it. The log
+    // de-dupes on id; a fresh id each tap is what made retries into extra rows.
+    if (!rec.evtId) rec.evtId = "evt-" + Date.now().toString() + Math.random().toString(36).slice(2) + i;
     const event = {
-      id: "evt-" + Date.now().toString() + Math.random().toString(36).slice(2) + i,
+      id: rec.evtId,
       checkoutId,
       eventType: "checkout", ts: new Date().toLocaleString(),
       modName: authInfo.name || authInfo.login, partner: partnerName, sessionRole: sessionRole,
@@ -3027,15 +3031,32 @@ document.getElementById("ci-submit").addEventListener("click", async () => {
     updateCiSubmitEnabled();
     return;
   }
-  const entries = [...ciSelected.entries()]; // [openItemKey, {event, condition, notes}]
   const errEl = document.getElementById("ci-error");
   errEl.textContent = "";
   errEl.dataset.owner = "";
 
-  submitting = true;
+  // Check Out re-reads the log before it writes; Check In didn't, so a second
+  // moderator returning the same kit from a stale screen wrote a second
+  // check-in. Refresh first and drop anything that has since come back.
+  const askedFor = ciSelected.size;
+  submitting = true; // also blocks a second tap while the refresh is in flight
   updateCiSubmitEnabled();
   updateSubmitEnabled(); // keep the Check Out button's disabled state in sync too
   showProgressModal("Checking in…");
+  updateProgressModal("Making sure nobody else has returned these…", 4);
+  await loadOwnData();
+  renderCheckinList();            // prunes ciSelected to what is still open
+  if (ciSelected.size < askedFor){
+    submitting = false;
+    hideProgressModal();
+    updateCiSubmitEnabled();
+    updateSubmitEnabled();
+    errEl.textContent = ciSelected.size === 0
+      ? "Everything you selected has already been checked in."
+      : (askedFor - ciSelected.size) + " item(s) were already checked in by someone else and were dropped. Review the rest, then tap Check in again.";
+    return;
+  }
+  const entries = [...ciSelected.entries()]; // [openItemKey, {event, condition, notes}]
   const failed = [];
   // A check-in that succeeded but whose issue report didn't reach the server:
   // the equipment is recorded as back, but nobody has been told it's damaged,
@@ -3046,8 +3067,9 @@ document.getElementById("ci-submit").addEventListener("click", async () => {
     const c = rec.event;
     if (entries.length > 1) setSyncStatus(`Checking in ${i + 1} of ${entries.length}…`);
     updateProgressModal(`${c.tag} — ${c.model} (${i + 1} of ${entries.length})`, (i / entries.length) * 100);
+    if (!rec.evtId) rec.evtId = "evt-" + Date.now().toString() + Math.random().toString(36).slice(2) + i;
     const submitEvt = {
-      id: "evt-" + Date.now().toString() + Math.random().toString(36).slice(2) + i,
+      id: rec.evtId,
       // The loan this return closes. Items from several loans returned in
       // one visit each keep that loan's checkoutId — this is not a new id
       // for the return batch.
